@@ -33,6 +33,10 @@ node --test
 
 Keep the existing PostgreSQL data volume and environment settings. Apply only the schema updates supplied with the release, then run `npm.cmd run db:check` and the test suite.
 
+### Public content and journal approval update
+
+Re-apply `database/postgres/schema.sql`: it is additive and idempotent. It adds `review_note`, `reviewed_by` and `reviewed_at` to `articles`, expands the article status constraint with `pending_approval` and `rejected`, and creates `programs`, `student_projects`, `press_releases`, `history_timeline`, `forum_members`, `academy_profiles` and `ticker_headlines`. Existing member journal articles that were already published remain published. New member journal submissions are stored as `pending_approval` and stay hidden from public APIs until an admin, super admin or editor approves them in **Admin Dashboard → Journal Approvals**. The schema also inserts the editable placeholder profile for **Dr. Anu Keerthana Academy**; update its verified details from **Admin Dashboard → Homepage & Academy**.
+
 ## Data safety
 
 The schema uses additive table and index creation where possible. Keep a PostgreSQL backup before applying schema changes. Do not delete the Docker volume or run `docker compose down -v` as part of routine setup.

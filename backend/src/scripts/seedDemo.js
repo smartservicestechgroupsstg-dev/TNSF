@@ -65,5 +65,58 @@ try {
   await query(`INSERT INTO notifications(title,message,audience_role,category,link_url)
     VALUES('Platform Starter Seeded','Sample records are loaded for local testing. Replace sample entries with verified TNSF data before public launch.',
     'all','system','https://tnsf.co.in/') ON CONFLICT DO NOTHING`);
+
+  const seeded = async (table) => (await query(`SELECT COUNT(*)::int AS n FROM ${table}`)).rows[0].n > 0;
+  if (!(await seeded('programs'))) {
+    await query(`INSERT INTO programs (title,category,summary,description,location,start_date,end_date,external_url,status)
+      VALUES
+      ('Thulir Talent Test — Sample Program','Talent Test',
+       'Sample program entry demonstrating public program cards, dates, brochures and registration links. Replace with verified TNSF program details before launch.',
+       'This is a sample program record created by seed:demo for local verification. Administrators can create, edit, publish and upload brochures for real programs from the Admin Dashboard.',
+       'Coimbatore',$1::date,$2::date,'https://tnsf.co.in/thulir-talent-test/','published'),
+      ('Science Teacher Workshop — Sample Program','Teacher Training',
+       'Sample workshop entry for the Programs page. Replace with verified event details.',
+       'Sample workshop description used to test the Programs page filters, search and document downloads.',
+       'Coimbatore',$3::date,$4::date,'https://tnsf.co.in/','published')`,
+      [future(20), future(21), future(45), future(46)]);
+  }
+  if (!(await seeded('student_projects'))) {
+    await query(`INSERT INTO student_projects (title,students,school,district,class_level,category,mentor,project_year,summary,description,status)
+      VALUES
+      ('Solar Water Purifier Model — Sample Student Project','Sample Student A, Sample Student B','Sample Higher Secondary School','Coimbatore','Class 9','Environment','Sample Teacher',2026,
+       'Sample student project entry demonstrating the Projects showcase page. Replace with real student project details before launch.',
+       'Sample project description: a working model that uses solar energy to demonstrate basic water purification principles.','published'),
+      ('Simple Rainwater Sensor — Sample Student Project','Sample Student C','Sample Government School','Coimbatore','Class 8','Physics','Sample Teacher',2026,
+       'Sample student project entry used for testing the Projects page filters and attachments.',
+       'Sample project description: an affordable rain sensor model for school science exhibitions.','published')`);
+  }
+  await query(`INSERT INTO press_releases (title,slug,summary,body,category,location,status)
+    VALUES
+    ('Sample Press Release: TNSF Coimbatore Science Activity','sample-press-release-science-activity',
+     'Sample press release entry demonstrating the Press Releases page and scrolling ticker. Replace with verified press releases before launch.',
+     'This is a sample press release for local testing of the Press Releases page, detail view and news ticker. Replace this placeholder with verified TNSF Coimbatore press release content before public launch.',
+     'Science Forum Activity','Coimbatore','published')
+    ON CONFLICT (slug) DO NOTHING`);
+  if (!(await seeded('history_timeline'))) {
+    await query(`INSERT INTO history_timeline (year,title,description,sort_order,status)
+      VALUES
+      ('Sample','Sample Milestone — Add Verified History','Sample timeline entry for testing the homepage history timeline. Administrators should replace this with verified TNSF milestone details.',0,'published')`);
+  }
+  if (!(await seeded('forum_members'))) {
+    await query(`INSERT INTO forum_members (name,designation,district,bio,sort_order,status)
+      VALUES
+      ('Sample Member — Replace With Verified Profile','Sample Designation','Coimbatore','Sample member profile for testing the homepage members directory. Replace with verified member information.',0,'published')`);
+  }
+  if (!(await seeded('ticker_headlines'))) {
+    await query(`INSERT INTO ticker_headlines (text,link_url,category,active,sort_order)
+      VALUES
+      ('Sample headline: Administrators can add custom scrolling ticker headlines from the Admin Dashboard.','','Ticker',TRUE,0)`);
+  }
+  await query(`INSERT INTO academy_profiles (name,tagline,description,exams,highlights,location,status)
+    VALUES ('Dr. Anu Keerthana Academy','Government Exam Guidance & Preparation Support',
+      'Dr. Anu Keerthana Academy is featured on the TNSF Coimbatore Government Exams and Jobs page as a guidance and coaching resource for government exam aspirants. Verified course lists, batch schedules, contact details and official links are maintained by TNSF Coimbatore administrators.',
+      'Government competitive examinations','Guidance for government exam aspirants','','published')
+    ON CONFLICT (name) DO NOTHING`);
+
   console.log('Seeded sample PostgreSQL records. These entries are placeholders; replace them with verified TNSF content before launch.');
 } finally { await closeDatabase(); }

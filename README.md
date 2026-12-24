@@ -13,15 +13,27 @@ For a containerized API instead of `npm run api`, set `$env:DATABASE_URL = "post
 
 Add `QUETEXT_API_KEY=your_key` to backend/.env and restart the backend. Create the key in Quetext under Account → API Keys. The subscription's word quota applies. The new release uses Quetext as the sole external plagiarism service.
 
-Student submission sends the title plus the full abstract and manuscript to Quetext after local checks pass. Only a completed report with an empty match list and a zero or null score allows publication. Any match or positive similarity score blocks publication. A provider failure or pending report keeps the article unpublished. For a pending scan, wait ten seconds and click Check and publish again with the same text. The backend stores the report ID for seven days so retries can resume it. Quetext's score indicates textual similarity. It does not establish authorship.
+Student submission sends the title plus the full abstract and manuscript to Quetext after local checks pass. Only a completed report with an empty match list and a zero or null score allows the submission to be saved for admin approval. Any match or positive similarity score blocks submission. A provider failure or pending report keeps the article unsubmitted. For a pending scan, wait ten seconds and click Check and submit for approval again with the same text. The backend stores the report ID for seven days so retries can resume it. Quetext's score indicates textual similarity. It does not establish authorship.
 
-## Student submission — check and publish
+## Student submission — check and submit for admin approval
 
-1. Sign in as a student. Open **Journals → Publish a journal article**. Enter the title and abstract, then paste the manuscript or import a UTF-8 `.txt` file. Check the preview and click **Check and publish**. Manuscripts need at least 40 words and can contain up to 100,000 characters.
+1. Sign in as a student. Open **Journals → Submit a journal article for approval**. Enter the title and abstract, then paste the manuscript or import a UTF-8 `.txt` file. Click **Check and submit for approval**. Manuscripts need at least 40 words and can contain up to 100,000 characters.
 2. The backend checks the supplied dictionary and compares the writing with published journal articles, approved posts, video metadata and visible comments in this installation. Five consecutive matching words, or a complete repeated short field with fewer than five words, trigger a rejection. This is a local text-overlap rule. Quotations and common phrases can match, and paraphrases and sources outside the archive can be missed.
-3. A blocking result shows the field or matching source. Edit the draft and resubmit. A clean article publishes with the signed-in member as author. **Read your article** opens its public full text. Student journal publication requires the Quetext service described above.
+3. A blocking result shows the field or matching source. Edit the draft and resubmit. A clean article is saved as **pending_approval** with the signed-in member as author and is not yet visible on the public site. An administrator, super admin or editor approves or rejects it from **Admin Dashboard → Journal Approvals**. Approved articles are published with the member as author; rejected articles stay hidden and record the review note. Student journal publication requires the Quetext service described above before the approval step.
 4. Community posts, comments and video titles/descriptions use the same word and overlap checks. Video files and links auto-publish when their text passes. The checker does not analyze footage, spoken audio or external pages. Unreadable sources or a database failure prevent publication until a retry succeeds.
 5. To update an existing installation, keep your existing backend/.env, PostgreSQL data volume and upload storage. Extract this release into a new folder, copy your existing environment settings, install the dependencies and restart both services. Existing posts that already await approval are not bulk-published.
+
+## Admin-managed public content
+
+Administrators, super admins and editors can manage the following from the Admin Dashboard. Public pages only show records with status `published`.
+
+- **Programs & Projects** tab: create science programs (title, category, summary, description, location, start/end dates, registration URL, cover image and PDF/DOC/DOCX/TXT brochure upload up to 15 MB) and student projects (students, school, district, class/grade, category, mentor, year, summary, description, cover image and project file up to 15 MB). Public: **Programs** and **Projects** pages, plus highlights on the homepage.
+- **Press Releases** tab: create press releases with a unique lowercase slug, publication date/time, category, location, summary, body, cover image and PDF attachment. Public: **Press Releases** page with full-release detail view; published releases also feed the scrolling ticker.
+- **Homepage & Academy** tab: manage the homepage **history timeline** entries, **members** directory, **Dr. Anu Keerthana Academy** government-exam profile (also shown on **Jobs & Exams**), and custom **scrolling ticker headlines**. Ticker headlines are combined with published press releases, science feed items and notifications.
+- **Journal Approvals** tab: review pending member journal submissions, view the manuscript, then approve and publish or reject with a note. Overview shows pending counts.
+- Public **Home** includes the history timeline, members, activity highlights, and **Latest Scientific Happenings Around the World** with global science source links. Uploaded files are stored under `backend/uploads` and served from `/uploads`.
+
+Run `npm run seed:demo` to optionally load clearly labelled sample programs, projects, press releases, timeline/members and ticker headlines for local verification; replace all sample content with verified TNSF records before launch.
 
 ## Journal plagiarism check — Tanglish guide
 
@@ -41,7 +53,7 @@ After setting backend/.env, `$env:POSTGRES_PASSWORD`, and the escaped Docker `$e
 
 ## Member uploads and access
 
-Visitors can read published content. Sign in to submit a video file (MP4, WebM or Ogg, up to 25 MB), share a video link, post, comment, report, react, vote or register for a session. The API checks the active account before processing a video file and takes contributor details from that account. New member journal articles, posts, comments and video submissions publish immediately after the server checks them. Previously queued items keep their review status. Staff can still act on reports. Successful logout revokes the current session on the server.
+Visitors can read published content. Sign in to submit a video file (MP4, WebM or Ogg, up to 25 MB), share a video link, post, comment, report, react, vote or register for a session. The API checks the active account before processing a video file and takes contributor details from that account. Member journal articles wait for admin approval before publishing; posts, comments and video submissions publish immediately after the server checks them. Previously queued items keep their review status. Staff can still act on reports. Successful logout revokes the current session on the server.
 
 ## Local verification and deployment
 

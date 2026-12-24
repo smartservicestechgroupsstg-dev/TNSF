@@ -6,22 +6,33 @@ import {
   Award,
   Bell,
   BookOpen,
+  Building2,
   Calendar,
   CheckCircle2,
   ChevronLeft,
+  Clock,
   Compass,
+  Download,
   ExternalLink,
   FileText,
   Flag,
+  Globe2,
+  GraduationCap,
   Heart,
   LogIn,
   LogOut,
+  Mail,
+  MapPin,
+  Megaphone,
   Menu,
   MessageSquare,
   Microscope,
+  Newspaper,
+  Phone,
   Search,
   Share2,
   Sparkles,
+  Trophy,
   Tv,
   Upload,
   UserCheck,
@@ -41,7 +52,38 @@ import {
 } from './data/tnsfReference.js';
 
 const API = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+const ASSET_BASE = API.replace(/\/api$/, '');
 const ARTICLE_PATH = /^\/article\/([^/]+)\/?$/;
+
+const GLOBAL_SOURCES = [
+  { label: 'NASA Science', url: 'https://science.nasa.gov/' },
+  { label: 'ISRO', url: 'https://www.isro.gov.in/' },
+  { label: 'Nature News', url: 'https://www.nature.com/news' },
+  { label: 'Science News', url: 'https://www.science.org/news' },
+  { label: 'UNEP', url: 'https://www.unep.org/news-and-stories' },
+  { label: 'WHO News', url: 'https://www.who.int/news-room' },
+];
+
+function assetUrl(url) {
+  if (!url) return '';
+  return String(url).startsWith('/uploads/') ? ASSET_BASE + url : url;
+}
+
+function TickerEntry({ item, clone = false }) {
+  const content = (
+    <>
+      <span className="ticker-dot" aria-hidden="true" />
+      <strong>{item.category || 'News'}:</strong> {item.text}
+    </>
+  );
+  if (!item.linkUrl || clone) return <span className="ticker-item">{content}</span>;
+  const external = /^https?:\/\//i.test(item.linkUrl);
+  return (
+    <a className="ticker-item" href={item.linkUrl} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+      {content}
+    </a>
+  );
+}
 
 function getArticleSlugFromUrl() {
   const match = ARTICLE_PATH.exec(window.location.pathname);
@@ -58,6 +100,13 @@ function formatDate(d) {
   const dt = new Date(d);
   if (Number.isNaN(dt.getTime())) return 'Date not listed';
   return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function formatDateRange(start, end) {
+  const a = start ? formatDate(start) : '';
+  const b = end ? formatDate(end) : '';
+  if (a && b) return `${a} – ${b}`;
+  return a || b || 'Dates to be announced';
 }
 
 function excerpt(str = '', len = 175) {
@@ -131,6 +180,21 @@ function App() {
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
 
+  // Admin-managed public content: programs, projects, press, homepage, academy & ticker
+  const [programs, setPrograms] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [pressReleases, setPressReleases] = useState([]);
+  const [timeline, setTimeline] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [academyProfiles, setAcademyProfiles] = useState([]);
+  const [headlines, setHeadlines] = useState([]);
+  const [programQuery, setProgramQuery] = useState('');
+  const [programCategory, setProgramCategory] = useState('All');
+  const [projectQuery, setProjectQuery] = useState('');
+  const [projectCategory, setProjectCategory] = useState('All');
+  const [pressCategory, setPressCategory] = useState('All');
+  const [selectedPressSlug, setSelectedPressSlug] = useState(null);
+
   // Interactive Quiz state (Education through Entertainment)
   const [quizAnswers, setQuizAnswers] = useState({});
 
@@ -163,7 +227,8 @@ function App() {
 
   async function loadAllData(qArt = '') {
     try {
-      const [artRes, issRes, sciRes, oppRes, jouRes, liveRes, vidRes, conRes, postRes, notifRes] = await Promise.all([
+      const [artRes, issRes, sciRes, oppRes, jouRes, liveRes, vidRes, conRes, postRes, notifRes,
+        progRes, projRes, pressRes, homeRes, academyRes, headRes] = await Promise.all([
         fetch(`${API}/articles?limit=12&q=${encodeURIComponent(qArt)}`),
         fetch(`${API}/issues`),
         fetch(`${API}/science-feed`),
@@ -174,8 +239,15 @@ function App() {
         fetch(`${API}/contests`),
         fetch(`${API}/community/posts`),
         fetch(`${API}/notifications`),
+        fetch(`${API}/programs`),
+        fetch(`${API}/projects`),
+        fetch(`${API}/press-releases`),
+        fetch(`${API}/homepage`),
+        fetch(`${API}/academy-profiles`),
+        fetch(`${API}/headlines`),
       ]);
-      setDataError([artRes, issRes, sciRes, oppRes, jouRes, liveRes, vidRes, conRes, postRes, notifRes].every(r => r.ok) ? '' : 'Some sections could not be loaded.');
+      setDataError([artRes, issRes, sciRes, oppRes, jouRes, liveRes, vidRes, conRes, postRes, notifRes,
+        progRes, projRes, pressRes, homeRes, academyRes, headRes].every(r => r.ok) ? '' : 'Some sections could not be loaded.');
       if (artRes.ok) {
         const d = await safeJson(artRes);
         setArticles(Array.isArray(d.items) ? d.items : []);
@@ -217,6 +289,31 @@ function App() {
       if (notifRes.ok) {
         const d = await safeJson(notifRes);
         setNotifications(Array.isArray(d.items) ? d.items : []);
+      }
+      if (progRes.ok) {
+        const d = await safeJson(progRes);
+        setPrograms(Array.isArray(d.items) ? d.items : []);
+      }
+      if (projRes.ok) {
+        const d = await safeJson(projRes);
+        setProjects(Array.isArray(d.items) ? d.items : []);
+      }
+      if (pressRes.ok) {
+        const d = await safeJson(pressRes);
+        setPressReleases(Array.isArray(d.items) ? d.items : []);
+      }
+      if (homeRes.ok) {
+        const d = await safeJson(homeRes);
+        setTimeline(Array.isArray(d.timeline) ? d.timeline : []);
+        setMembers(Array.isArray(d.members) ? d.members : []);
+      }
+      if (academyRes.ok) {
+        const d = await safeJson(academyRes);
+        setAcademyProfiles(Array.isArray(d.items) ? d.items : []);
+      }
+      if (headRes.ok) {
+        const d = await safeJson(headRes);
+        setHeadlines(Array.isArray(d.items) ? d.items : []);
       }
     } catch {
       setDataError('Could not reach the server. Check your connection and try again.');
@@ -370,6 +467,42 @@ function App() {
   const filteredPosts = useMemo(() => {
     return posts.filter((p) => postTopic === 'All' || p.topic === postTopic);
   }, [posts, postTopic]);
+
+  const programCategories = useMemo(
+    () => ['All', ...Array.from(new Set(programs.map((p) => p.category).filter(Boolean)))],
+    [programs],
+  );
+  const filteredPrograms = useMemo(() => {
+    const q = programQuery.trim().toLowerCase();
+    return programs.filter((p) => {
+      const catOk = programCategory === 'All' || p.category === programCategory;
+      const qOk = !q || `${p.title} ${p.category} ${p.location} ${p.summary} ${p.description}`.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [programs, programCategory, programQuery]);
+
+  const projectCategories = useMemo(
+    () => ['All', ...Array.from(new Set(projects.map((p) => p.category).filter(Boolean)))],
+    [projects],
+  );
+  const filteredProjects = useMemo(() => {
+    const q = projectQuery.trim().toLowerCase();
+    return projects.filter((p) => {
+      const catOk = projectCategory === 'All' || p.category === projectCategory;
+      const qOk = !q || `${p.title} ${p.students} ${p.school} ${p.district} ${p.mentor} ${p.summary} ${p.description}`.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+  }, [projects, projectCategory, projectQuery]);
+
+  const pressCategories = useMemo(
+    () => ['All', ...Array.from(new Set(pressReleases.map((p) => p.category).filter(Boolean)))],
+    [pressReleases],
+  );
+  const filteredPress = useMemo(
+    () => pressReleases.filter((p) => pressCategory === 'All' || p.category === pressCategory),
+    [pressReleases, pressCategory],
+  );
+  const selectedPress = pressReleases.find((p) => p.slug === selectedPressSlug) || null;
 
   function openMemberLogin() {
     setAuthMode('login');
@@ -586,8 +719,11 @@ function App() {
 
   const navItems = [
     ['all', 'TNSF Home'],
+    ['programs', 'Programs'],
+    ['projects', 'Projects'],
     ['science', 'Science & Feed'],
     ['opportunities', 'Jobs & Exams'],
+    ['press', 'Press Releases'],
     ['journals', 'Journals'],
     ['community', 'Community'],
     ['live', 'TNSF Live'],
@@ -682,6 +818,20 @@ function App() {
         </div>
         <div className="tricolor" aria-hidden="true" />
       </header>
+
+      {headlines.length > 0 && (
+        <div className="news-ticker" role="region" aria-label="Latest science and TNSF headlines">
+          <span className="ticker-label"><Newspaper size={14} /> LATEST</span>
+          <div className="ticker-track">
+            <div className="ticker-move">
+              {headlines.map((item) => <TickerEntry key={item._id} item={item} />)}
+              <span aria-hidden="true" className="ticker-clone">
+                {headlines.map((item) => <TickerEntry key={`clone-${item._id}`} item={item} clone />)}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showNotifs && (
         <section className="section section-alt" aria-label="Notifications">
@@ -786,6 +936,159 @@ function App() {
                     <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">Programs <ExternalLink size={13} /></a>
                   </div>
                 </div>
+              </div>
+            </section>
+
+            {/* HOMEPAGE: HISTORY TIMELINE & MEMBERS */}
+            <section id="history" className="section section-alt">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">TNSF JOURNEY</p>
+                  <h2>History Timeline</h2>
+                  <p className="muted">Milestones in the growth of the Tamil Nadu Science Forum movement and Coimbatore science activities.</p>
+                </div>
+              </div>
+              {timeline.length ? (
+                <ol className="timeline">
+                  {timeline.map((item) => (
+                    <li className="timeline-item" key={item._id}>
+                      <span className="timeline-year">{item.year}</span>
+                      <div className="timeline-content">
+                        <h3>{item.title}</h3>
+                        {item.description && <p>{item.description}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="muted">History timeline entries are being compiled. Administrators can add verified milestones from the Admin Dashboard.</p>}
+            </section>
+
+            <section id="members" className="section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">PEOPLE OF TNSF</p>
+                  <h2>Members &amp; Office Bearers</h2>
+                  <p className="muted">Verified member profiles and office bearers. Administrators maintain this directory.</p>
+                </div>
+              </div>
+              {members.length ? (
+                <div className="grid-4">
+                  {members.map((m) => (
+                    <article className="card member-card" key={m._id}>
+                      {m.photoUrl ? (
+                        <img className="member-photo" src={assetUrl(m.photoUrl)} alt={m.name} loading="lazy" />
+                      ) : (
+                        <span className="member-avatar" aria-hidden="true">{String(m.name || 'T').slice(0, 1).toUpperCase()}</span>
+                      )}
+                      <h3>{m.name}</h3>
+                      {m.designation && <p className="member-role">{m.designation}</p>}
+                      <span className="tag"><MapPin size={11} /> {m.district || 'Tamil Nadu'}</span>
+                      {m.bio && <p>{m.bio}</p>}
+                      {(m.profileUrl || m.email) && (
+                        <div className="card-foot">
+                          <span>{m.email || 'TNSF Member'}</span>
+                          {m.profileUrl && (
+                            <a href={m.profileUrl} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={12} /></a>
+                          )}
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="muted">Member profiles will appear here once added by administrators.</p>}
+            </section>
+
+            {/* HOMEPAGE: PROGRAMS, PROJECTS & PRESS HIGHLIGHTS */}
+            <section id="highlights" className="section section-alt">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">PROGRAMS, STUDENT PROJECTS &amp; PRESS RELEASES</p>
+                  <h2>Explore TNSF Activities</h2>
+                </div>
+              </div>
+              <div className="grid-3">
+                <div className="card">
+                  <span className="tag"><BookOpen size={12} /> PROGRAMS</span>
+                  <h3>Science Programs</h3>
+                  <p>Workshops, talent tests, science camps and teacher training programs.</p>
+                  <ul className="mini-list">
+                    {programs.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
+                    {!programs.length && <li>Programs will be listed soon.</li>}
+                  </ul>
+                  <div className="card-foot">
+                    <span>{programs.length} program{programs.length === 1 ? '' : 's'}</span>
+                    <button type="button" className="chip-btn" onClick={() => { setActiveView('programs'); window.scrollTo(0, 0); }}>
+                      View Programs <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                </div>
+                <div className="card">
+                  <span className="tag"><Microscope size={12} /> STUDENT PROJECTS</span>
+                  <h3>Student Projects</h3>
+                  <p>Science projects, working models and research ideas by students.</p>
+                  <ul className="mini-list">
+                    {projects.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
+                    {!projects.length && <li>Student projects will be showcased soon.</li>}
+                  </ul>
+                  <div className="card-foot">
+                    <span>{projects.length} project{projects.length === 1 ? '' : 's'}</span>
+                    <button type="button" className="chip-btn" onClick={() => { setActiveView('projects'); window.scrollTo(0, 0); }}>
+                      View Projects <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                </div>
+                <div className="card">
+                  <span className="tag"><Megaphone size={12} /> PRESS RELEASES</span>
+                  <h3>Press Releases</h3>
+                  <p>Official press notes on science forum activities and events.</p>
+                  <ul className="mini-list">
+                    {pressReleases.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
+                    {!pressReleases.length && <li>Press releases will be published soon.</li>}
+                  </ul>
+                  <div className="card-foot">
+                    <span>{pressReleases.length} release{pressReleases.length === 1 ? '' : 's'}</span>
+                    <button type="button" className="chip-btn" onClick={() => { setActiveView('press'); window.scrollTo(0, 0); }}>
+                      View Press Releases <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* HOMEPAGE: LATEST SCIENTIFIC HAPPENINGS AROUND THE WORLD */}
+            <section id="world-science" className="section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">GLOBAL SCIENCE WATCH</p>
+                  <h2>Latest Scientific Happenings Around the World</h2>
+                  <p className="muted">Recent science news and discoveries from verified publishers and global science agencies.</p>
+                </div>
+                <div className="row-actions">
+                  <button type="button" className="chip-btn" onClick={() => { setActiveView('science'); window.scrollTo(0, 0); }}>
+                    Full Science Dashboard <ArrowUpRight size={12} />
+                  </button>
+                </div>
+              </div>
+              <div className="world-sources">
+                {GLOBAL_SOURCES.map((src) => (
+                  <a key={src.label} className="source-pill" href={src.url} target="_blank" rel="noopener noreferrer">
+                    <Globe2 size={13} /> {src.label} <ExternalLink size={11} />
+                  </a>
+                ))}
+              </div>
+              <div className="grid-3">
+                {scienceFeed.slice(0, 6).map((item) => (
+                  <article className="card" key={item._id}>
+                    <span className="tag">{item.category}{item.isSampleData ? ' · Sample Entry' : ''}</span>
+                    <h3>{item.title}</h3>
+                    <p>{excerpt(item.summary, 180)}</p>
+                    <div className="card-foot">
+                      <span>{item.publisher} · {formatDate(item.publishedAt)}</span>
+                      <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={12} /></a>
+                    </div>
+                  </article>
+                ))}
+                {!scienceFeed.length && <p className="muted">No science feed items yet.</p>}
               </div>
             </section>
 
@@ -902,7 +1205,7 @@ function App() {
         )}
 
         {/* PHASE 4 & 5: SCIENCE DASHBOARD & LIVE SCIENCE FEED */}
-        {(activeView === 'all' || activeView === 'science') && (
+        {activeView === 'science' && (
           <section className="section section-alt" id="science-dashboard">
             <div className="section-head">
               <div>
@@ -997,6 +1300,44 @@ function App() {
                 />
               </div>
             </div>
+            {academyProfiles.length > 0 && (
+              <div className="academy-strip" id="academy">
+                {academyProfiles.map((academy) => (
+                  <div className="card academy-card" key={academy._id}>
+                    <span className="tag"><GraduationCap size={12} /> GOVERNMENT EXAMS &amp; JOBS</span>
+                    <h3>{academy.name}</h3>
+                    {academy.tagline && <p className="academy-tagline">{academy.tagline}</p>}
+                    <p>{academy.description}</p>
+                    <div className="grid-2 academy-lists">
+                      {academy.exams && (
+                        <div>
+                          <strong>Exams &amp; Guidance</strong>
+                          <ul className="mini-list">
+                            {academy.exams.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => <li key={line}>{line}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                      {academy.highlights && (
+                        <div>
+                          <strong>Highlights</strong>
+                          <ul className="mini-list">
+                            {academy.highlights.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => <li key={line}>{line}</li>)}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                    <div className="card-foot">
+                      <span>
+                        {[academy.location, academy.phone, academy.email].filter(Boolean).join(' · ') || 'Details maintained by TNSF Coimbatore'}
+                      </span>
+                      {academy.websiteUrl && (
+                        <a href={academy.websiteUrl} target="_blank" rel="noopener noreferrer">Visit Academy <ExternalLink size={13} /></a>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="filter-bar">
               {['All', 'Government Exam', 'Government Job', 'Research Vacancy', 'Private Science Job', 'Internship', 'Fellowship', 'Scholarship'].map((t) => (
                 <button
@@ -1424,6 +1765,231 @@ function App() {
           </section>
         )}
 
+        {/* PROGRAMS PAGE */}
+        {activeView === 'programs' && (
+          <section className="section" id="programs-page">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">TNSF PROGRAMS &amp; ACTIVITIES</p>
+                <h2>Science Programs</h2>
+                <p className="muted">Workshops, talent tests, science camps, teacher training and other programs. Download brochures and register through official links.</p>
+              </div>
+              <div className="search-box">
+                <Search size={16} />
+                <input
+                  type="search"
+                  value={programQuery}
+                  onChange={(e) => setProgramQuery(e.target.value)}
+                  placeholder="Search programs..."
+                  aria-label="Search programs"
+                />
+              </div>
+            </div>
+            <div className="filter-bar">
+              {programCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={programCategory === cat ? 'filter-chip active' : 'filter-chip'}
+                  onClick={() => setProgramCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="grid-3">
+              {filteredPrograms.map((p) => (
+                <article className="card program-card" key={p._id}>
+                  {p.coverImageUrl && (
+                    <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
+                  )}
+                  <span className="tag">{p.category || 'Science Program'}</span>
+                  <h3>{p.title}</h3>
+                  <p className="meta-line"><MapPin size={13} /> {p.location || 'Coimbatore'}</p>
+                  <p className="meta-line"><Calendar size={13} /> {formatDateRange(p.startDate, p.endDate)}</p>
+                  {p.summary && <p>{p.summary}</p>}
+                  {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
+                  <div className="card-foot">
+                    <span>{p.attachmentUrl ? 'Brochure available' : 'Program details'}</span>
+                    <div className="row-actions">
+                      {p.attachmentUrl && (
+                        <a className="chip-btn" href={assetUrl(p.attachmentUrl)} target="_blank" rel="noopener noreferrer">
+                          <Download size={13} /> Brochure
+                        </a>
+                      )}
+                      {p.externalUrl && (
+                        <a className="chip-btn" href={p.externalUrl} target="_blank" rel="noopener noreferrer">
+                          Register / Details <ExternalLink size={12} />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {!filteredPrograms.length && (
+              <p className="muted">No programs match your search yet. Programs added by administrators will appear here.</p>
+            )}
+          </section>
+        )}
+
+        {/* STUDENT PROJECTS PAGE */}
+        {activeView === 'projects' && (
+          <section className="section" id="projects-page">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">STUDENT SCIENCE SHOWCASE</p>
+                <h2>Student Projects</h2>
+                <p className="muted">Science projects, working models and research ideas created by students across Coimbatore and Tamil Nadu.</p>
+              </div>
+              <div className="search-box">
+                <Search size={16} />
+                <input
+                  type="search"
+                  value={projectQuery}
+                  onChange={(e) => setProjectQuery(e.target.value)}
+                  placeholder="Search student projects..."
+                  aria-label="Search student projects"
+                />
+              </div>
+            </div>
+            <div className="filter-bar">
+              {projectCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={projectCategory === cat ? 'filter-chip active' : 'filter-chip'}
+                  onClick={() => setProjectCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="grid-3">
+              {filteredProjects.map((p) => (
+                <article className="card project-card" key={p._id}>
+                  {p.coverImageUrl && (
+                    <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
+                  )}
+                  <span className="tag">{p.category || 'Science'}{p.projectYear ? ` · ${p.projectYear}` : ''}</span>
+                  <h3>{p.title}</h3>
+                  {p.students && <p><strong>Student(s):</strong> {p.students}</p>}
+                  {(p.school || p.district) && (
+                    <p className="meta-line"><Building2 size={13} /> {[p.school, p.district].filter(Boolean).join(', ')}</p>
+                  )}
+                  {p.classLevel && <p><strong>Class / Grade:</strong> {p.classLevel}</p>}
+                  {p.mentor && <p><strong>Mentor:</strong> {p.mentor}</p>}
+                  {p.summary && <p>{p.summary}</p>}
+                  {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
+                  {(p.attachmentUrl || p.externalUrl) && (
+                    <div className="card-foot">
+                      <span>Project resources</span>
+                      <div className="row-actions">
+                        {p.attachmentUrl && (
+                          <a className="chip-btn" href={assetUrl(p.attachmentUrl)} target="_blank" rel="noopener noreferrer">
+                            <FileText size={13} /> Project File
+                          </a>
+                        )}
+                        {p.externalUrl && (
+                          <a className="chip-btn" href={p.externalUrl} target="_blank" rel="noopener noreferrer">
+                            View Project <ExternalLink size={12} />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+            {!filteredProjects.length && (
+              <p className="muted">No student projects match your search yet. Projects added by administrators will appear here.</p>
+            )}
+          </section>
+        )}
+
+        {/* PRESS RELEASES PAGE */}
+        {activeView === 'press' && (
+          <section className="section" id="press-page">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">TNSF IN THE NEWS</p>
+                <h2>Press Releases</h2>
+                <p className="muted">Official press releases and announcements about Tamil Nadu Science Forum activities and events.</p>
+              </div>
+            </div>
+
+            {selectedPress && (
+              <article className="card press-detail">
+                <div className="row-actions" style={{ justifyContent: 'space-between' }}>
+                  <span className="tag"><Megaphone size={12} /> {selectedPress.category || 'Press Release'}</span>
+                  <button type="button" className="chip-btn" onClick={() => setSelectedPressSlug(null)}>
+                    <ChevronLeft size={13} /> Back to all releases
+                  </button>
+                </div>
+                <h2>{selectedPress.title}</h2>
+                <p className="muted">
+                  {formatDate(selectedPress.publishedAt)} · {selectedPress.location || 'Coimbatore'}
+                </p>
+                {selectedPress.coverImageUrl && (
+                  <img className="press-cover" src={assetUrl(selectedPress.coverImageUrl)} alt={selectedPress.title} loading="lazy" />
+                )}
+                {selectedPress.summary && <p className="lead">{selectedPress.summary}</p>}
+                <div className="press-body" style={{ whiteSpace: 'pre-wrap' }}>{selectedPress.body}</div>
+                <div className="card-foot">
+                  <span>Official TNSF Coimbatore press release</span>
+                  {selectedPress.attachmentUrl && (
+                    <a className="chip-btn" href={assetUrl(selectedPress.attachmentUrl)} target="_blank" rel="noopener noreferrer">
+                      <Download size={13} /> Download PDF
+                    </a>
+                  )}
+                </div>
+              </article>
+            )}
+
+            <div className="filter-bar">
+              {pressCategories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  className={pressCategory === cat ? 'filter-chip active' : 'filter-chip'}
+                  onClick={() => setPressCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+            <div className="grid-3">
+              {filteredPress.map((p) => (
+                <article className="card press-card" key={p._id}>
+                  {p.coverImageUrl && (
+                    <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
+                  )}
+                  <span className="tag">{p.category || 'Science Forum Activity'}</span>
+                  <h3>{p.title}</h3>
+                  <p className="meta-line"><Calendar size={13} /> {formatDate(p.publishedAt)} · <MapPin size={12} /> {p.location || 'Coimbatore'}</p>
+                  {p.summary && <p>{excerpt(p.summary, 200)}</p>}
+                  <div className="card-foot">
+                    <span>Press release</span>
+                    <div className="row-actions">
+                      <button type="button" className="chip-btn" onClick={() => { setSelectedPressSlug(p.slug); window.scrollTo(0, 0); }}>
+                        Read Full Release <ArrowUpRight size={12} />
+                      </button>
+                      {p.attachmentUrl && (
+                        <a className="chip-btn" href={assetUrl(p.attachmentUrl)} target="_blank" rel="noopener noreferrer">
+                          <Download size={12} /> PDF
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {!filteredPress.length && (
+              <p className="muted">No press releases published yet. Check back soon for TNSF activity updates.</p>
+            )}
+          </section>
+        )}
+
         {/* ROLE DIRECTORY & CONTACT */}
         <section id="contact" className="section section-alt">
           <div className="grid-2">
@@ -1480,7 +2046,7 @@ function App() {
         </div>
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} {OFFICIAL_TNSF.nameEn} Platform</span>
-          <span><Calendar size={13} /> Built on React, Vite, Express &amp; MongoDB</span>
+          <span><Calendar size={13} /> Built on React, Vite, Express &amp; PostgreSQL</span>
         </div>
       </footer>
 

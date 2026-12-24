@@ -18,15 +18,23 @@ import {
 } from 'lucide-react';
 import './style.css';
 import JournalScreening from './JournalScreening.jsx';
+import ApprovalsPanel from './ApprovalsPanel.jsx';
+import ProgramsPanel from './ProgramsPanel.jsx';
+import PressPanel from './PressPanel.jsx';
+import HomepagePanel from './HomepagePanel.jsx';
 
 const API = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
 const tabs = [
   ['overview', 'Overview & Analytics', LayoutDashboard],
+  ['approvals', 'Journal Approvals', ShieldCheck],
   ['articles', 'Articles & Issues', FileText],
   ['users', 'Users & Roles', Users],
   ['moderation', 'Moderation & Reports', ShieldAlert],
   ['programs', 'Contests, Jobs & Live', Award],
+  ['site_programs', 'Programs & Projects', BookOpen],
+  ['press', 'Press Releases', FileText],
+  ['homepage', 'Homepage & Academy', History],
   ['screening', 'Originality Screening', ShieldCheck],
   ['audit', 'Audit Logs', History],
 ];
@@ -144,10 +152,11 @@ function App() {
   }
 
   async function api(path, options = {}) {
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const res = await fetch(`${API}${path}`, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
@@ -302,12 +311,16 @@ function App() {
             <div className="stats-grid">
               <div className="stat-card"><b>{counts.articles ?? articles.length}</b><span>Total Articles</span></div>
               <div className="stat-card"><b>{counts.publishedArticles ?? articles.filter((a) => a.status === 'published').length}</b><span>Published Articles</span></div>
+              <div className="stat-card"><b>{counts.pendingArticles ?? articles.filter((a) => a.status === 'pending_approval').length}</b><span>Pending Journal Approvals</span></div>
               <div className="stat-card"><b>{counts.users ?? users.length}</b><span>Registered Users</span></div>
               <div className="stat-card"><b>{counts.pendingPosts ?? posts.filter((p) => p.moderationStatus === 'pending').length}</b><span>Pending Community Posts</span></div>
               <div className="stat-card"><b>{counts.videos ?? videos.length}</b><span>Short Videos</span></div>
               <div className="stat-card"><b>{counts.journals ?? 0}</b><span>Indexed Journals</span></div>
               <div className="stat-card"><b>{counts.opportunities ?? 0}</b><span>Jobs &amp; Exams</span></div>
               <div className="stat-card"><b>{counts.contests ?? contests.length}</b><span>Video Contests</span></div>
+              <div className="stat-card"><b>{counts.programs ?? 0}</b><span>Science Programs</span></div>
+              <div className="stat-card"><b>{counts.projects ?? 0}</b><span>Student Projects</span></div>
+              <div className="stat-card"><b>{counts.pressReleases ?? 0}</b><span>Press Releases</span></div>
             </div>
             <div className="panel">
               <h3>Recent Articles</h3>
@@ -320,7 +333,20 @@ function App() {
                       <td><span className="badge">{a.status}</span></td>
                       <td className="row-actions">
                         <button type="button" className="btn secondary" onClick={() => openScreening('', a._id)}>Check overlap</button>
-                        {a.status !== 'published'  && (
+                        {a.status !== 'published' && a.status === 'pending_approval' && (
+                          <button
+                            type="button"
+                            className="btn primary"
+                            onClick={handleAction(async () => {
+                              await api(`/admin/articles/${a._id}/approve`, { method: 'PATCH', body: JSON.stringify({}) });
+                              setNotice('Article approved and published.');
+                              loadAll(token);
+                            })}
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {a.status !== 'published' && a.status !== 'pending_approval' && (
                           <button
                             type="button"
                             className="btn secondary"
@@ -657,6 +683,14 @@ function App() {
             </form>
           </div>
         )}
+
+        {tab === 'approvals' && <ApprovalsPanel articles={articles} api={api} onChanged={() => loadAll(token)} />}
+
+        {tab === 'site_programs' && <ProgramsPanel api={api} onChanged={() => loadAll(token)} canDelete={user?.role !== 'editor'} />}
+
+        {tab === 'press' && <PressPanel api={api} onChanged={() => loadAll(token)} canDelete={user?.role !== 'editor'} />}
+
+        {tab === 'homepage' && <HomepagePanel api={api} onChanged={() => loadAll(token)} canDelete={user?.role !== 'editor'} />}
 
         {tab === 'screening' && <JournalScreening articles={articles} api={api}
           initialText={screenInput.text} initialArticleId={screenInput.articleId}

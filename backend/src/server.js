@@ -35,6 +35,78 @@ const upload = multer({
     : cb(new Error('Unsupported file type')),
 });
 
+const contentExtensions = new Map([
+  ['application/pdf', '.pdf'],
+  ['image/jpeg', '.jpg'],
+  ['image/png', '.png'],
+  ['image/webp', '.webp'],
+  ['image/gif', '.gif'],
+  ['application/msword', '.doc'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'],
+  ['text/plain', '.txt'],
+]);
+const contentUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, incomingDir),
+    filename: (_req, file, cb) => cb(null, crypto.randomUUID() + (contentExtensions.get(file.mimetype) || '.bin')),
+  }),
+  limits: { fileSize: 15 * 1024 * 1024, files: 2, fields: 30, fieldSize: 100000 },
+  fileFilter: (_req, file, cb) => contentExtensions.has(file.mimetype)
+    ? cb(null, true)
+    : cb(new Error('Unsupported file type')),
+});
+const contentUploadFields = contentUpload.fields([
+  { name: 'coverImage', maxCount: 1 },
+  { name: 'attachment', maxCount: 1 },
+]);
+
+const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+
+function uploadedFiles(req) {
+  return req.files ? Object.values(req.files).flat() : [];
+}
+
+async function persistUploads(req) {
+  const stored = {};
+  for (const [field, list] of Object.entries(req.files || {})) {
+    const file = list[0];
+    if (!file) continue;
+    const destination = path.join(config.uploadDir, file.filename);
+    await fs.promises.rename(file.path, destination);
+    stored[field] = `/uploads/${file.filename}`;
+  }
+  return stored;
+}
+
+async function cleanupIncomingUploads(req) {
+  for (const file of uploadedFiles(req)) {
+    await fs.promises.rm(file.path, { force: true }).catch(() => {});
+  }
+}
+
+async function cleanupStoredUploads(urls) {
+  for (const url of urls) {
+    if (typeof url === 'string' && url.startsWith('/uploads/')) {
+      await fs.promises.rm(path.join(config.uploadDir, path.basename(url)), { force: true }).catch(() => {});
+    }
+  }
+}
+
+function uploadedUrl(req, field, existing = '') {
+  const file = req.files?.[field]?.[0];
+  return file ? `/uploads/${file.filename}` : existing;
+}
+
+const optionalDateOnly = z.preprocess(
+  value => (value === '' || value === null || value === undefined ? null : value),
+  z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD dates').nullable().optional(),
+);
+
+const optionalInteger = (min, max) => z.preprocess(value => {
+  if (value === '' || value === null || value === undefined) return null;
+  return Number(value);
+}, z.number().int().min(min).max(max).nullable().optional());
+
 function memberName(req) {
   return filterText(req.user.name).text || 'Member';
 }
@@ -123,6 +195,13 @@ app.get('/api', (_req, res) =>
       'POST /api/community/posts/:id/comments',
       'POST /api/community/posts/:id/report',
       'GET /api/notifications',
+      'GET /api/programs',
+      'GET /api/projects',
+      'GET /api/press-releases',
+      'GET /api/press-releases/:slug',
+      'GET /api/homepage',
+      'GET /api/academy-profiles',
+      'GET /api/headlines',
       'GET /api/admin/*',
       'POST /api/screening/check',
     ],
@@ -431,7 +510,7 @@ app.post('/api/articles', requireAuth, journalLimiter, async (req, res, next) =>
     const problem = await checkSubmission(data, ['title', 'abstract', 'fullText']);
     if (problem) return res.status(422).json({ error: problem });
     const report = await scanQuetext({ owner: String(req.user._id), title: data.title, text: data.abstract + '\n\n' + data.fullText });
-    if (report.status === 'pending') return res.status(409).json({ error: 'Quetext is processing this report. Wait ten seconds and select Check and publish again to resume it.' });
+    if (report.status === 'pending') return res.status(409).json({ error: 'Quetext is processing this report. Wait ten seconds and select Check and submit again to resume it.' });
     if (report.status === 'too_long') return res.status(422).json({ error: 'Quetext accepts up to 50,000 words per scan.' });
     if (report.status === 'match') return res.status(422).json({
       error: report.phrase ? 'Quetext found matching text: “' + report.phrase + '”.' : 'Quetext reported text overlap. Please review the manuscript.',
@@ -444,14 +523,18 @@ app.post('/api/articles', requireAuth, journalLimiter, async (req, res, next) =>
         INSERT INTO articles
           (title, slug, category, abstract, full_text, status, member_publication,
            published_at, created_by, submission_key)
-        VALUES ($1, $2, 'Science', $3, $4, 'published', TRUE, NOW(), $5, $6)
+        VALUES ($1, $2, 'Science', $3, $4, 'pending_approval', TRUE, NULL, $5, $6)
         RETURNING id, slug
       )
       INSERT INTO article_authors (article_id, name, position)
       SELECT id, $7, 0 FROM inserted
       RETURNING article_id, (SELECT slug FROM inserted) AS slug`,
       [data.title, slug, data.abstract, data.fullText, req.user._id, contentKey(data.fullText), memberName(req)]);
-    res.status(201).json({ slug: created.rows[0].slug, message: 'Journal article published.' });
+    res.status(201).json({
+      articleId: created.rows[0].article_id,
+      status: 'pending_approval',
+      message: 'Journal article submitted for admin approval. It will be published after an administrator approves it.',
+    });
   } catch (error) { next(error); }
 });
 
@@ -881,7 +964,176 @@ app.get('/api/notifications', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// --- PROGRAMS, STUDENT PROJECTS, PRESS RELEASES, HOMEPAGE, ACADEMY & TICKER ---
+app.get('/api/programs', async (req, res, next) => {
+  try {
+    const values = [];
+    const where = ["status = 'published'"];
+    if (req.query.category && req.query.category !== 'All') {
+      values.push(String(req.query.category).slice(0, 100));
+      where.push(`category = $${values.length}`);
+    }
+    if (req.query.q) {
+      values.push('%' + String(req.query.q).slice(0, 80) + '%');
+      where.push(`(title ILIKE $${values.length} OR summary ILIKE $${values.length} OR description ILIKE $${values.length})`);
+    }
+    const result = await query(`
+      SELECT id AS "_id", title, category, summary, description, location,
+             start_date AS "startDate", end_date AS "endDate",
+             cover_image_url AS "coverImageUrl", attachment_url AS "attachmentUrl",
+             external_url AS "externalUrl", status,
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM programs
+       WHERE ${where.join(' AND ')}
+       ORDER BY start_date DESC NULLS LAST, created_at DESC
+       LIMIT 100`, values);
+    res.json({ items: result.rows });
+  } catch (e) { next(e); }
+});
 
+app.get('/api/projects', async (req, res, next) => {
+  try {
+    const values = [];
+    const where = ["status = 'published'"];
+    if (req.query.category && req.query.category !== 'All') {
+      values.push(String(req.query.category).slice(0, 100));
+      where.push(`category = $${values.length}`);
+    }
+    if (req.query.q) {
+      values.push('%' + String(req.query.q).slice(0, 80) + '%');
+      where.push(`(title ILIKE $${values.length} OR students ILIKE $${values.length} OR school ILIKE $${values.length} OR summary ILIKE $${values.length})`);
+    }
+    const result = await query(`
+      SELECT id AS "_id", title, students, school, district, class_level AS "classLevel",
+             category, mentor, summary, description, project_year AS "projectYear",
+             cover_image_url AS "coverImageUrl", attachment_url AS "attachmentUrl",
+             external_url AS "externalUrl", status,
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM student_projects
+       WHERE ${where.join(' AND ')}
+       ORDER BY project_year DESC NULLS LAST, created_at DESC
+       LIMIT 100`, values);
+    res.json({ items: result.rows });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/press-releases', async (req, res, next) => {
+  try {
+    const values = [];
+    const where = ["status = 'published'"];
+    if (req.query.category && req.query.category !== 'All') {
+      values.push(String(req.query.category).slice(0, 100));
+      where.push(`category = $${values.length}`);
+    }
+    if (req.query.q) {
+      values.push('%' + String(req.query.q).slice(0, 80) + '%');
+      where.push(`(title ILIKE $${values.length} OR summary ILIKE $${values.length} OR body ILIKE $${values.length})`);
+    }
+    const result = await query(`
+      SELECT id AS "_id", title, slug, summary, body, category, location,
+             published_at AS "publishedAt", cover_image_url AS "coverImageUrl",
+             attachment_url AS "attachmentUrl", status,
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM press_releases
+       WHERE ${where.join(' AND ')}
+       ORDER BY published_at DESC, created_at DESC
+       LIMIT 100`, values);
+    res.json({ items: result.rows });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/press-releases/:slug', async (req, res, next) => {
+  try {
+    const result = await query(`
+      SELECT id AS "_id", title, slug, summary, body, category, location,
+             published_at AS "publishedAt", cover_image_url AS "coverImageUrl",
+             attachment_url AS "attachmentUrl", status,
+             created_at AS "createdAt", updated_at AS "updatedAt"
+        FROM press_releases
+       WHERE slug = $1 AND status = 'published'
+       LIMIT 1`, [req.params.slug]);
+    if (!result.rowCount) return res.status(404).json({ error: 'Press release not found' });
+    res.json({ item: result.rows[0] });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/homepage', async (_req, res, next) => {
+  try {
+    const [timeline, members] = await Promise.all([
+      query(`
+        SELECT id AS "_id", year, title, description, sort_order AS "sortOrder", status,
+               created_at AS "createdAt", updated_at AS "updatedAt"
+          FROM history_timeline
+         WHERE status = 'published'
+         ORDER BY sort_order ASC, year ASC, created_at ASC`),
+      query(`
+        SELECT id AS "_id", name, designation, district, bio,
+               photo_url AS "photoUrl", email, profile_url AS "profileUrl",
+               sort_order AS "sortOrder", status,
+               created_at AS "createdAt", updated_at AS "updatedAt"
+          FROM forum_members
+         WHERE status = 'published'
+         ORDER BY sort_order ASC, name ASC`),
+    ]);
+    res.json({ timeline: timeline.rows, members: members.rows });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/academy-profiles', async (_req, res, next) => {
+  try {
+    const result = await query(`
+      SELECT id AS "_id", name, tagline, description, exams, highlights,
+             location, phone, email, website_url AS "websiteUrl",
+             image_url AS "imageUrl", status, created_at AS "createdAt",
+             updated_at AS "updatedAt"
+        FROM academy_profiles
+       WHERE status = 'published'
+       ORDER BY created_at ASC, name ASC`);
+    res.json({ items: result.rows });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/headlines', async (_req, res, next) => {
+  try {
+    const [custom, press, science, notices] = await Promise.all([
+      query(`
+        SELECT id AS "_id", text, link_url AS "linkUrl", category, sort_order AS "sortOrder"
+          FROM ticker_headlines
+         WHERE active = TRUE
+         ORDER BY sort_order ASC, created_at DESC
+         LIMIT 15`),
+      query(`
+        SELECT id AS "_id", title AS text, '' AS "linkUrl", 'Press Release' AS category,
+               published_at AS "publishedAt"
+          FROM press_releases
+         WHERE status = 'published'
+         ORDER BY published_at DESC LIMIT 6`),
+      query(`
+        SELECT id AS "_id", title AS text, source_url AS "linkUrl", category,
+               published_at AS "publishedAt"
+          FROM science_items
+         ORDER BY published_at DESC LIMIT 8`),
+      query(`
+        SELECT id AS "_id", title AS text, link_url AS "linkUrl", category,
+               created_at AS "publishedAt"
+          FROM notifications
+         ORDER BY created_at DESC LIMIT 4`),
+    ]);
+    const customItems = custom.rows.map(row => ({
+      _id: 'ticker-' + row._id,
+      text: row.text,
+      linkUrl: row.linkUrl || '',
+      category: row.category || 'Headline',
+      custom: true,
+    }));
+    const autoItems = [
+      ...press.rows.map(row => ({ ...row, _id: 'press-' + row._id })),
+      ...science.rows.map(row => ({ ...row, _id: 'science-' + row._id })),
+      ...notices.rows.map(row => ({ ...row, _id: 'notice-' + row._id })),
+    ];
+    res.json({ items: [...customItems, ...autoItems].slice(0, 30) });
+  } catch (e) { next(e); }
+});
 
 // --- ADMIN & SUPER ADMIN ENDPOINTS ---
 const staffRoles = ['admin', 'super_admin', 'editor'];
@@ -893,12 +1145,19 @@ app.get('/api/admin/overview', requireAuth, requireRole(...staffRoles), async (_
         (SELECT COUNT(*)::int FROM users) AS users,
         (SELECT COUNT(*)::int FROM articles) AS articles,
         (SELECT COUNT(*)::int FROM articles WHERE status = 'published') AS "publishedArticles",
+        (SELECT COUNT(*)::int FROM articles WHERE status = 'pending_approval') AS "pendingArticles",
         (SELECT COUNT(*)::int FROM community_posts WHERE moderation_status = 'pending') AS "pendingPosts",
         (SELECT COUNT(*)::int FROM videos) AS videos,
         (SELECT COUNT(*)::int FROM opportunities) AS opportunities,
         (SELECT COUNT(*)::int FROM journal_entries) AS journals,
         (SELECT COUNT(*)::int FROM live_sessions) AS "liveSessions",
-        (SELECT COUNT(*)::int FROM contests) AS contests`);
+        (SELECT COUNT(*)::int FROM contests) AS contests,
+        (SELECT COUNT(*)::int FROM programs) AS programs,
+        (SELECT COUNT(*)::int FROM student_projects) AS projects,
+        (SELECT COUNT(*)::int FROM press_releases) AS "pressReleases",
+        (SELECT COUNT(*)::int FROM history_timeline) AS timeline,
+        (SELECT COUNT(*)::int FROM forum_members) AS members,
+        (SELECT COUNT(*)::int FROM academy_profiles) AS academies`);
     res.json({ counts: result.rows[0] });
   } catch (e) { next(e); }
 });
@@ -974,8 +1233,12 @@ app.get('/api/admin/articles', requireAuth, requireRole(...staffRoles), async (_
   try {
     const result = await query(`
       SELECT a.id AS "_id", a.title, a.slug, a.category, a.abstract,
+             CASE WHEN a.status = 'pending_approval' THEN a.full_text ELSE NULL END AS "fullText",
+             a.member_publication AS "memberPublication",
              a.issue_id AS issue, a.published_at AS "publishedAt", a.pdf_url AS "pdfUrl",
-             a.doi, a.license, a.status, a.created_by AS "createdBy",
+             a.doi, a.license, a.status, a.review_note AS "reviewNote",
+             a.reviewed_by AS "reviewedBy", a.reviewed_at AS "reviewedAt",
+             a.created_by AS "createdBy",
              a.created_at AS "createdAt", a.updated_at AS "updatedAt",
              CASE WHEN i.id IS NULL THEN NULL ELSE jsonb_build_object(
                '_id', i.id, 'title', i.title, 'magazine', i.magazine,
@@ -1016,7 +1279,7 @@ const articleSchema = z.object({
   license: z.string().max(200).optional().or(z.literal('')),
   references: z.array(z.string().max(1000)).max(300).optional().default([]),
   fullText: z.string().max(1000000).optional().default(''),
-  status: z.enum(['draft', 'published', 'archived']).optional().default('draft'),
+  status: z.enum(['draft', 'pending_approval', 'published', 'rejected', 'archived']).optional().default('draft'),
 });
 
 app.post('/api/admin/articles', requireAuth, requireRole(...staffRoles), moderateFields(['title', 'abstract', 'fullText']), async (req, res, next) => {
@@ -1054,7 +1317,6 @@ app.post('/api/admin/articles', requireAuth, requireRole(...staffRoles), moderat
   } finally { client.release(); }
 });
 
-const uuidSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 app.patch('/api/admin/articles/:id', requireAuth, requireRole(...staffRoles), moderateFields(['title', 'abstract', 'fullText']), async (req, res, next) => {
   const client = await pool.connect();
   try {
@@ -1116,6 +1378,56 @@ app.delete('/api/admin/articles/:id', requireAuth, requireRole('admin', 'super_a
     if (!item.rowCount) return res.status(404).json({ error: 'Article not found' });
     await recordAudit(req, 'DELETE_ARTICLE', 'Article', req.params.id, item.rows[0].title);
     res.status(204).end();
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/articles/:id/approve', requireAuth, requireRole(...staffRoles), async (req, res, next) => {
+  try {
+    if (!uuidSchema.safeParse(req.params.id).success) return res.status(400).json({ error: 'Invalid article id' });
+    const parsed = z.object({ note: z.string().trim().max(1000).optional().default('') }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid review note', details: parsed.error.issues });
+    const result = await query(`
+      UPDATE articles
+         SET status = 'published',
+             review_note = $2,
+             reviewed_by = $3,
+             reviewed_at = NOW(),
+             published_at = COALESCE(published_at, NOW()),
+             updated_at = NOW()
+       WHERE id = $1
+       RETURNING id AS "_id", title, slug, category, abstract, status,
+                 published_at AS "publishedAt", review_note AS "reviewNote",
+                 reviewed_by AS "reviewedBy", reviewed_at AS "reviewedAt",
+                 updated_at AS "updatedAt"`,
+      [req.params.id, parsed.data.note, req.user._id]);
+    if (!result.rowCount) return res.status(404).json({ error: 'Article not found' });
+    await recordAudit(req, 'APPROVE_ARTICLE', 'Article', req.params.id, `Published ${result.rows[0].title}${parsed.data.note ? ' · ' + parsed.data.note : ''}`);
+    res.json({ article: result.rows[0], message: 'Article approved and published.' });
+  } catch (e) { next(e); }
+});
+
+app.patch('/api/admin/articles/:id/reject', requireAuth, requireRole(...staffRoles), async (req, res, next) => {
+  try {
+    if (!uuidSchema.safeParse(req.params.id).success) return res.status(400).json({ error: 'Invalid article id' });
+    const parsed = z.object({ note: z.string().trim().max(1000).optional().default('') }).safeParse(req.body || {});
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid review note', details: parsed.error.issues });
+    const result = await query(`
+      UPDATE articles
+         SET status = 'rejected',
+             review_note = $2,
+             reviewed_by = $3,
+             reviewed_at = NOW(),
+             published_at = NULL,
+             updated_at = NOW()
+       WHERE id = $1
+       RETURNING id AS "_id", title, slug, category, abstract, status,
+                 published_at AS "publishedAt", review_note AS "reviewNote",
+                 reviewed_by AS "reviewedBy", reviewed_at AS "reviewedAt",
+                 updated_at AS "updatedAt"`,
+      [req.params.id, parsed.data.note || 'Rejected during editorial review', req.user._id]);
+    if (!result.rowCount) return res.status(404).json({ error: 'Article not found' });
+    await recordAudit(req, 'REJECT_ARTICLE', 'Article', req.params.id, result.rows[0].reviewNote);
+    res.json({ article: result.rows[0], message: 'Article rejected. It will not be published.' });
   } catch (e) { next(e); }
 });
 
@@ -1229,6 +1541,315 @@ app.post('/api/admin/notifications',requireAuth,requireRole(...staffRoles),moder
  try{const p=z.object({title:z.string().trim().min(3).max(200),message:z.string().trim().min(4).max(1500),audienceRole:z.string().max(60).optional().default('all'),category:z.string().max(80).optional().default('announcement'),linkUrl:z.string().max(500).optional().default('')}).safeParse(req.body);if(!p.success)return res.status(400).json({error:'Invalid notification payload',details:p.error.issues});const d=p.data;const r=await query(`INSERT INTO notifications(title,message,audience_role,category,link_url) VALUES($1,$2,$3,$4,$5) RETURNING id AS "_id",title,message,audience_role AS "audienceRole",category,link_url AS "linkUrl",created_at AS "createdAt",updated_at AS "updatedAt"`,[d.title,d.message,d.audienceRole,d.category,d.linkUrl]);await recordAudit(req,'CREATE_NOTIFICATION','NotificationItem',r.rows[0]._id,r.rows[0].title);res.status(201).json({item:r.rows[0]});}catch(e){next(e);}
 });
 
+function registerContentResource({ route, table, selectSql, orderSql, schema, fieldMap, uploadMap = {}, moderationFields = [], targetType }) {
+  const updateSchema = schema.partial();
+
+  function collectEntries(data) {
+    return Object.entries(fieldMap)
+      .filter(([key]) => data[key] !== undefined)
+      .map(([key, column]) => [column, data[key]]);
+  }
+
+  app.get(`/api/admin/${route}`, requireAuth, requireRole(...staffRoles), async (_req, res, next) => {
+    try {
+      const result = await query(`SELECT ${selectSql} FROM ${table} ORDER BY ${orderSql} LIMIT 300`);
+      res.json({ items: result.rows });
+    } catch (e) { next(e); }
+  });
+
+  app.post(`/api/admin/${route}`, requireAuth, requireRole(...staffRoles), contentUploadFields, moderateFields(moderationFields), async (req, res, next) => {
+    let stored = [];
+    try {
+      const parsed = schema.safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: `Invalid ${route} data`, details: parsed.error.issues });
+      const data = { ...parsed.data };
+      const uploaded = await persistUploads(req);
+      stored = Object.values(uploaded);
+      for (const [field, key] of Object.entries(uploadMap)) {
+        if (uploaded[field]) data[key] = uploaded[field];
+      }
+      const entries = collectEntries(data);
+      const columns = entries.map(([column]) => column);
+      const values = entries.map(([, value]) => value);
+      const placeholders = columns.map((_, index) => `$${index + 1}`);
+      const result = await query(
+        `WITH inserted AS (
+           INSERT INTO ${table} (${columns.join(', ')})
+           VALUES (${placeholders.join(', ')})
+           RETURNING *
+         )
+         SELECT ${selectSql} FROM inserted`,
+        values,
+      );
+      const row = result.rows[0];
+      await recordAudit(req, `CREATE_${targetType}`, targetType, row._id, String(data.title || data.name || data.text || data.year || ''));
+      res.status(201).json({ item: row });
+    } catch (e) {
+      await cleanupStoredUploads(stored);
+      if (e.code === '23505') return res.status(409).json({ error: `Duplicate ${targetType.toLowerCase()} value. Use a unique slug/name.` });
+      next(e);
+    } finally {
+      await cleanupIncomingUploads(req);
+    }
+  });
+
+  app.patch(`/api/admin/${route}/:id`, requireAuth, requireRole(...staffRoles), contentUploadFields, moderateFields(moderationFields), async (req, res, next) => {
+    let stored = [];
+    try {
+      if (!uuidSchema.safeParse(req.params.id).success) return res.status(400).json({ error: `Invalid ${route} id` });
+      const parsed = updateSchema.safeParse(req.body || {});
+      if (!parsed.success) return res.status(400).json({ error: `Invalid ${route} data`, details: parsed.error.issues });
+      const data = { ...parsed.data };
+      if (!Object.keys(data).length && !uploadedFiles(req).length) return res.status(400).json({ error: 'No changes supplied' });
+      const uploaded = await persistUploads(req);
+      stored = Object.values(uploaded);
+      for (const [field, key] of Object.entries(uploadMap)) {
+        if (uploaded[field]) data[key] = uploaded[field];
+      }
+      const entries = collectEntries(data);
+      if (!entries.length) { await cleanupStoredUploads(stored); return res.status(400).json({ error: 'No changes supplied' }); }
+      const values = entries.map(([, value]) => value);
+      const sets = entries.map(([column], index) => `${column} = $${index + 1}`);
+      values.push(req.params.id);
+      const result = await query(
+        `WITH updated AS (
+           UPDATE ${table} SET ${sets.join(', ')}, updated_at = NOW()
+            WHERE id = $${values.length}
+            RETURNING *
+         )
+         SELECT ${selectSql} FROM updated`,
+        values,
+      );
+      if (!result.rowCount) { await cleanupStoredUploads(stored); return res.status(404).json({ error: `${targetType} not found` }); }
+      await recordAudit(req, `UPDATE_${targetType}`, targetType, req.params.id, Object.keys(data).join(', '));
+      res.json({ item: result.rows[0] });
+    } catch (e) {
+      await cleanupStoredUploads(stored);
+      if (e.code === '23505') return res.status(409).json({ error: `Duplicate ${targetType.toLowerCase()} value. Use a unique slug/name.` });
+      next(e);
+    } finally {
+      await cleanupIncomingUploads(req);
+    }
+  });
+
+  app.delete(`/api/admin/${route}/:id`, requireAuth, requireRole('admin', 'super_admin'), async (req, res, next) => {
+    try {
+      if (!uuidSchema.safeParse(req.params.id).success) return res.status(400).json({ error: `Invalid ${route} id` });
+      const result = await query(`DELETE FROM ${table} WHERE id = $1 RETURNING id AS "_id"`, [req.params.id]);
+      if (!result.rowCount) return res.status(404).json({ error: `${targetType} not found` });
+      await recordAudit(req, `DELETE_${targetType}`, targetType, req.params.id, '');
+      res.status(204).end();
+    } catch (e) { next(e); }
+  });
+}
+
+const contentStatusSchema = z.enum(['draft', 'published', 'archived']).optional().default('published');
+const sortOrderSchema = z.preprocess(
+  value => (value === '' || value === null || value === undefined ? undefined : Number(value)),
+  z.number().int().min(0).max(100000).optional().default(0),
+);
+const contentDateSchema = z.preprocess(value => {
+  if (value === '' || value === null || value === undefined) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date;
+}, z.date().optional());
+
+registerContentResource({
+  route: 'programs',
+  table: 'programs',
+  targetType: 'Program',
+  selectSql: `id AS "_id", title, category, summary, description, location,
+    start_date AS "startDate", end_date AS "endDate",
+    cover_image_url AS "coverImageUrl", attachment_url AS "attachmentUrl",
+    external_url AS "externalUrl", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'created_at DESC',
+  moderationFields: ['title', 'category', 'summary', 'description', 'location'],
+  uploadMap: { coverImage: 'coverImageUrl', attachment: 'attachmentUrl' },
+  fieldMap: {
+    title: 'title', category: 'category', summary: 'summary', description: 'description',
+    location: 'location', startDate: 'start_date', endDate: 'end_date',
+    coverImageUrl: 'cover_image_url', attachmentUrl: 'attachment_url',
+    externalUrl: 'external_url', status: 'status',
+  },
+  schema: z.object({
+    title: z.string().trim().min(3).max(240),
+    category: z.string().trim().max(100).optional().default('Science Program'),
+    summary: z.string().trim().max(3000).optional().default(''),
+    description: z.string().max(20000).optional().default(''),
+    location: z.string().trim().max(160).optional().default(''),
+    startDate: optionalDateOnly,
+    endDate: optionalDateOnly,
+    coverImageUrl: z.string().max(500).optional().default(''),
+    attachmentUrl: z.string().max(500).optional().default(''),
+    externalUrl: z.string().max(500).optional().default(''),
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'projects',
+  table: 'student_projects',
+  targetType: 'StudentProject',
+  selectSql: `id AS "_id", title, students, school, district, class_level AS "classLevel",
+    category, mentor, summary, description, project_year AS "projectYear",
+    cover_image_url AS "coverImageUrl", attachment_url AS "attachmentUrl",
+    external_url AS "externalUrl", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'project_year DESC NULLS LAST, created_at DESC',
+  moderationFields: ['title', 'students', 'school', 'district', 'classLevel', 'category', 'mentor', 'summary', 'description'],
+  uploadMap: { coverImage: 'coverImageUrl', attachment: 'attachmentUrl' },
+  fieldMap: {
+    title: 'title', students: 'students', school: 'school', district: 'district',
+    classLevel: 'class_level', category: 'category', mentor: 'mentor', summary: 'summary',
+    description: 'description', projectYear: 'project_year',
+    coverImageUrl: 'cover_image_url', attachmentUrl: 'attachment_url',
+    externalUrl: 'external_url', status: 'status',
+  },
+  schema: z.object({
+    title: z.string().trim().min(3).max(240),
+    students: z.string().trim().max(300).optional().default(''),
+    school: z.string().trim().max(240).optional().default(''),
+    district: z.string().trim().max(120).optional().default('Coimbatore'),
+    classLevel: z.string().trim().max(80).optional().default(''),
+    category: z.string().trim().max(100).optional().default('Science'),
+    mentor: z.string().trim().max(160).optional().default(''),
+    summary: z.string().trim().max(3000).optional().default(''),
+    description: z.string().max(20000).optional().default(''),
+    projectYear: optionalInteger(1900, 2200),
+    coverImageUrl: z.string().max(500).optional().default(''),
+    attachmentUrl: z.string().max(500).optional().default(''),
+    externalUrl: z.string().max(500).optional().default(''),
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'press-releases',
+  table: 'press_releases',
+  targetType: 'PressRelease',
+  selectSql: `id AS "_id", title, slug, summary, body, category, location,
+    published_at AS "publishedAt", cover_image_url AS "coverImageUrl",
+    attachment_url AS "attachmentUrl", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'published_at DESC, created_at DESC',
+  moderationFields: ['title', 'summary', 'body', 'category', 'location'],
+  uploadMap: { coverImage: 'coverImageUrl', attachment: 'attachmentUrl' },
+  fieldMap: {
+    title: 'title', slug: 'slug', summary: 'summary', body: 'body', category: 'category',
+    location: 'location', publishedAt: 'published_at', coverImageUrl: 'cover_image_url',
+    attachmentUrl: 'attachment_url', status: 'status',
+  },
+  schema: z.object({
+    title: z.string().trim().min(3).max(300),
+    slug: z.string().trim().min(3).max(300).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens'),
+    summary: z.string().trim().max(3000).optional().default(''),
+    body: z.string().trim().min(10).max(100000),
+    category: z.string().trim().max(100).optional().default('Science Forum Activity'),
+    location: z.string().trim().max(160).optional().default('Coimbatore'),
+    publishedAt: contentDateSchema,
+    coverImageUrl: z.string().max(500).optional().default(''),
+    attachmentUrl: z.string().max(500).optional().default(''),
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'timeline',
+  table: 'history_timeline',
+  targetType: 'TimelineEntry',
+  selectSql: `id AS "_id", year, title, description, sort_order AS "sortOrder", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'sort_order ASC, year ASC, created_at ASC',
+  moderationFields: ['year', 'title', 'description'],
+  fieldMap: { year: 'year', title: 'title', description: 'description', sortOrder: 'sort_order', status: 'status' },
+  schema: z.object({
+    year: z.string().trim().min(1).max(20),
+    title: z.string().trim().min(2).max(240),
+    description: z.string().trim().max(3000).optional().default(''),
+    sortOrder: sortOrderSchema,
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'members',
+  table: 'forum_members',
+  targetType: 'ForumMember',
+  selectSql: `id AS "_id", name, designation, district, bio, photo_url AS "photoUrl",
+    email, profile_url AS "profileUrl", sort_order AS "sortOrder", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'sort_order ASC, name ASC',
+  moderationFields: ['name', 'designation', 'district', 'bio'],
+  fieldMap: {
+    name: 'name', designation: 'designation', district: 'district', bio: 'bio',
+    photoUrl: 'photo_url', email: 'email', profileUrl: 'profile_url',
+    sortOrder: 'sort_order', status: 'status',
+  },
+  schema: z.object({
+    name: z.string().trim().min(2).max(160),
+    designation: z.string().trim().max(200).optional().default(''),
+    district: z.string().trim().max(120).optional().default('Coimbatore'),
+    bio: z.string().max(2000).optional().default(''),
+    photoUrl: z.string().max(500).optional().default(''),
+    email: z.string().trim().max(254).optional().default(''),
+    profileUrl: z.string().max(500).optional().default(''),
+    sortOrder: sortOrderSchema,
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'academy-profiles',
+  table: 'academy_profiles',
+  targetType: 'AcademyProfile',
+  selectSql: `id AS "_id", name, tagline, description, exams, highlights, location,
+    phone, email, website_url AS "websiteUrl", image_url AS "imageUrl", status,
+    created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'created_at ASC, name ASC',
+  moderationFields: ['name', 'tagline', 'description', 'exams', 'highlights', 'location'],
+  fieldMap: {
+    name: 'name', tagline: 'tagline', description: 'description', exams: 'exams',
+    highlights: 'highlights', location: 'location', phone: 'phone', email: 'email',
+    websiteUrl: 'website_url', imageUrl: 'image_url', status: 'status',
+  },
+  schema: z.object({
+    name: z.string().trim().min(2).max(200),
+    tagline: z.string().trim().max(300).optional().default(''),
+    description: z.string().max(20000).optional().default(''),
+    exams: z.string().max(4000).optional().default(''),
+    highlights: z.string().max(4000).optional().default(''),
+    location: z.string().trim().max(200).optional().default(''),
+    phone: z.string().trim().max(80).optional().default(''),
+    email: z.string().trim().max(254).optional().default(''),
+    websiteUrl: z.string().max(500).optional().default(''),
+    imageUrl: z.string().max(500).optional().default(''),
+    status: contentStatusSchema,
+  }),
+});
+
+registerContentResource({
+  route: 'ticker-headlines',
+  table: 'ticker_headlines',
+  targetType: 'TickerHeadline',
+  selectSql: `id AS "_id", text, link_url AS "linkUrl", category, active,
+    sort_order AS "sortOrder", created_at AS "createdAt", updated_at AS "updatedAt"`,
+  orderSql: 'sort_order ASC, created_at DESC',
+  moderationFields: ['text', 'category'],
+  fieldMap: { text: 'text', linkUrl: 'link_url', category: 'category', active: 'active', sortOrder: 'sort_order' },
+  schema: z.object({
+    text: z.string().trim().min(3).max(240),
+    linkUrl: z.string().trim().max(500).optional().default(''),
+    category: z.string().trim().max(80).optional().default('Headline'),
+    active: z.preprocess(value => {
+      if (value === '' || value === null || value === undefined) return undefined;
+      if (typeof value === 'string') return ['true', '1', 'on', 'yes'].includes(value.toLowerCase());
+      return Boolean(value);
+    }, z.boolean().optional().default(true)),
+    sortOrder: sortOrderSchema,
+  }),
+});
+
 app.get('/api/admin/audit-logs', requireAuth, requireRole('admin', 'super_admin'), async (_req, res, next) => {
   try {
     const result = await query(`
@@ -1249,7 +1870,7 @@ app.use((err, _req, res, next) => {
   if (res.headersSent) return next(err);
   if (err instanceof multer.MulterError) {
     const tooLarge = err.code === 'LIMIT_FILE_SIZE';
-    return res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'Video exceeds the 25 MB limit.' : err.message });
+    return res.status(tooLarge ? 413 : 400).json({ error: tooLarge ? 'Uploaded file exceeds the allowed size limit.' : err.message });
   }
   if (err?.code === '23505' && String(err.constraint || '').includes('submission_key')) return res.status(409).json({ error: 'This content was already submitted.' });
   if (err?.code === '23505') return res.status(409).json({ error: 'A record with that unique value already exists' });

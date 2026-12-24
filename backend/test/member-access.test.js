@@ -24,6 +24,20 @@ test('guest submissions require login before files are stored', async (t) => {
     const res = await fetch(base + '/' + route, { method: 'POST' });
     assert.equal(res.status, 401, route);
   }
+  const adminRoutes = [
+    'admin/programs', 'admin/projects', 'admin/press-releases', 'admin/timeline',
+    'admin/members', 'admin/academy-profiles', 'admin/ticker-headlines',
+  ];
+  for (const route of adminRoutes) {
+    const res = await fetch(base + '/' + route, { method: 'POST' });
+    assert.equal(res.status, 401, route);
+    const patchRes = await fetch(base + '/' + route + '/00000000-0000-4000-8000-000000000000', { method: 'PATCH' });
+    assert.equal(patchRes.status, 401, route + ' patch');
+  }
+  for (const route of ['articles/00000000-0000-4000-8000-000000000000/approve', 'articles/00000000-0000-4000-8000-000000000000/reject']) {
+    const res = await fetch(base + '/admin/' + route, { method: 'PATCH' });
+    assert.equal(res.status, 401, route);
+  }
   const data = new FormData();
   data.append('videoFile', new Blob(['fixture'], { type: 'video/webm' }), 'clip.webm');
   const res = await fetch(base + '/videos', { method: 'POST', headers: { Authorization: 'Bearer invalid' }, body: data });

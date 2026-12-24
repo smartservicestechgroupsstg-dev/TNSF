@@ -61,7 +61,10 @@ CREATE TABLE IF NOT EXISTS articles (
   doi TEXT,
   license TEXT,
   full_text TEXT,
-  status VARCHAR(16) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
+  status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','pending_approval','published','rejected','archived')),
+  review_note VARCHAR(1000) NOT NULL DEFAULT '',
+  reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ,
   created_by UUID REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -353,3 +356,147 @@ ALTER TABLE user_research_areas ADD COLUMN IF NOT EXISTS id UUID DEFAULT gen_ran
 ALTER TABLE user_research_areas ALTER COLUMN id SET NOT NULL;
 ALTER TABLE user_research_areas ADD CONSTRAINT user_research_areas_pkey PRIMARY KEY (id);
 CREATE INDEX IF NOT EXISTS user_research_areas_order_idx ON user_research_areas(user_id, position);
+
+-- Member journal submissions wait for admin approval before publishing.
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS review_note VARCHAR(1000) NOT NULL DEFAULT '';
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE articles DROP CONSTRAINT IF EXISTS articles_status_check;
+ALTER TABLE articles ADD CONSTRAINT articles_status_check
+  CHECK (status IN ('draft','pending_approval','published','rejected','archived'));
+CREATE INDEX IF NOT EXISTS articles_pending_idx ON articles(status, created_at DESC);
+
+-- Admin-managed science programs and activities.
+CREATE TABLE IF NOT EXISTS programs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(240) NOT NULL,
+  category VARCHAR(100) NOT NULL DEFAULT 'Science Program',
+  summary VARCHAR(3000) NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  location VARCHAR(160) NOT NULL DEFAULT '',
+  start_date DATE,
+  end_date DATE,
+  cover_image_url VARCHAR(500) NOT NULL DEFAULT '',
+  attachment_url VARCHAR(500) NOT NULL DEFAULT '',
+  external_url VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS programs_status_idx ON programs(status, created_at DESC);
+
+-- Student project showcase.
+CREATE TABLE IF NOT EXISTS student_projects (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(240) NOT NULL,
+  students VARCHAR(300) NOT NULL DEFAULT '',
+  school VARCHAR(240) NOT NULL DEFAULT '',
+  district VARCHAR(120) NOT NULL DEFAULT 'Coimbatore',
+  class_level VARCHAR(80) NOT NULL DEFAULT '',
+  category VARCHAR(100) NOT NULL DEFAULT 'Science',
+  mentor VARCHAR(160) NOT NULL DEFAULT '',
+  summary VARCHAR(3000) NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  project_year INTEGER CHECK (project_year BETWEEN 1900 AND 2200),
+  cover_image_url VARCHAR(500) NOT NULL DEFAULT '',
+  attachment_url VARCHAR(500) NOT NULL DEFAULT '',
+  external_url VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS student_projects_status_idx ON student_projects(status, created_at DESC);
+
+-- Press releases for science forum activities.
+CREATE TABLE IF NOT EXISTS press_releases (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(300) NOT NULL,
+  slug VARCHAR(300) NOT NULL UNIQUE CHECK (slug = lower(slug)),
+  summary VARCHAR(3000) NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  category VARCHAR(100) NOT NULL DEFAULT 'Science Forum Activity',
+  location VARCHAR(160) NOT NULL DEFAULT 'Coimbatore',
+  published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  cover_image_url VARCHAR(500) NOT NULL DEFAULT '',
+  attachment_url VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS press_releases_status_idx ON press_releases(status, published_at DESC);
+
+-- Homepage history timeline.
+CREATE TABLE IF NOT EXISTS history_timeline (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  year VARCHAR(20) NOT NULL,
+  title VARCHAR(240) NOT NULL,
+  description VARCHAR(3000) NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS history_timeline_order_idx ON history_timeline(status, sort_order, year);
+
+-- Public member directory shown on the homepage.
+CREATE TABLE IF NOT EXISTS forum_members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(160) NOT NULL,
+  designation VARCHAR(200) NOT NULL DEFAULT '',
+  district VARCHAR(120) NOT NULL DEFAULT 'Coimbatore',
+  bio VARCHAR(2000) NOT NULL DEFAULT '',
+  photo_url VARCHAR(500) NOT NULL DEFAULT '',
+  email VARCHAR(254) NOT NULL DEFAULT '',
+  profile_url VARCHAR(500) NOT NULL DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS forum_members_order_idx ON forum_members(status, sort_order, name);
+
+-- Government exam academy profiles (e.g. Dr. Anu Keerthana Academy).
+CREATE TABLE IF NOT EXISTS academy_profiles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(200) NOT NULL,
+  tagline VARCHAR(300) NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  exams TEXT NOT NULL DEFAULT '',
+  highlights TEXT NOT NULL DEFAULT '',
+  location VARCHAR(200) NOT NULL DEFAULT '',
+  phone VARCHAR(80) NOT NULL DEFAULT '',
+  email VARCHAR(254) NOT NULL DEFAULT '',
+  website_url VARCHAR(500) NOT NULL DEFAULT '',
+  image_url VARCHAR(500) NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published','archived')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(name)
+);
+
+-- Admin-managed scrolling news ticker headlines.
+CREATE TABLE IF NOT EXISTS ticker_headlines (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  text VARCHAR(240) NOT NULL,
+  link_url VARCHAR(500) NOT NULL DEFAULT '',
+  category VARCHAR(80) NOT NULL DEFAULT 'Headline',
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ticker_headlines_order_idx ON ticker_headlines(active, sort_order, created_at DESC);
+
+INSERT INTO academy_profiles (name, tagline, description, exams, highlights, location, status)
+VALUES (
+  'Dr. Anu Keerthana Academy',
+  'Government Exam Guidance & Preparation Support',
+  'Dr. Anu Keerthana Academy is featured on the TNSF Coimbatore Government Exams and Jobs page as a guidance and coaching resource for government exam aspirants. Verified course lists, batch schedules, contact details and official links are maintained by TNSF Coimbatore administrators.',
+  'Government competitive examinations',
+  'Guidance for government exam aspirants',
+  '',
+  'published'
+) ON CONFLICT (name) DO NOTHING;
