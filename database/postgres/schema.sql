@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS science_items (
   source_url VARCHAR(500) NOT NULL,
   published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   trending BOOLEAN NOT NULL DEFAULT FALSE,
-  is_sample_data BOOLEAN NOT NULL DEFAULT TRUE,
+  is_sample_data BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS opportunities (
   location VARCHAR(160) NOT NULL DEFAULT 'India',
   apply_url VARCHAR(500) NOT NULL,
   summary VARCHAR(2000) NOT NULL DEFAULT '',
-  is_sample_data BOOLEAN NOT NULL DEFAULT TRUE,
+  is_sample_data BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -490,13 +490,30 @@ CREATE TABLE IF NOT EXISTS ticker_headlines (
 );
 CREATE INDEX IF NOT EXISTS ticker_headlines_order_idx ON ticker_headlines(active, sort_order, created_at DESC);
 
-INSERT INTO academy_profiles (name, tagline, description, exams, highlights, location, status)
-VALUES (
-  'Dr. Anu Keerthana Academy',
-  'Government Exam Guidance & Preparation Support',
-  'Dr. Anu Keerthana Academy is featured on the TNSF Coimbatore Government Exams and Jobs page as a guidance and coaching resource for government exam aspirants. Verified course lists, batch schedules, contact details and official links are maintained by TNSF Coimbatore administrators.',
-  'Government competitive examinations',
-  'Guidance for government exam aspirants',
-  '',
-  'published'
-) ON CONFLICT (name) DO NOTHING;
+-- Live external feed metadata and dedupe keys. Additive and idempotent.
+ALTER TABLE science_items ADD COLUMN IF NOT EXISTS is_feed_item BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE science_items ADD COLUMN IF NOT EXISTS feed_source VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE science_items ALTER COLUMN is_sample_data SET DEFAULT FALSE;
+ALTER TABLE opportunities ALTER COLUMN is_sample_data SET DEFAULT FALSE;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS openalex_id VARCHAR(100);
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS is_feed_item BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE journal_entries ADD COLUMN IF NOT EXISTS feed_source VARCHAR(120) NOT NULL DEFAULT '';
+
+-- Remove legacy duplicate feed rows before enforcing one row per source URL.
+DELETE FROM science_items
+ WHERE id IN (
+   SELECT id FROM (
+     SELECT id,
+            ROW_NUMBER() OVER (
+              PARTITION BY source_url
+              ORDER BY updated_at DESC, created_at DESC, id DESC
+            ) AS row_number
+       FROM science_items
+   ) ranked
+   WHERE row_number > 1
+ );
+CREATE UNIQUE INDEX IF NOT EXISTS science_items_source_url_key ON science_items(source_url);
+CREATE UNIQUE INDEX IF NOT EXISTS journal_entries_openalex_id_key ON journal_entries(openalex_id);
+
+-- No placeholder/sample rows are inserted by the schema. Existing sample rows are
+-- removed with `npm run cleanup:demo` (repeatable cleanup script).

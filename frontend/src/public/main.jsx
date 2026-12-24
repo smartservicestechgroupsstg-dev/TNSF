@@ -146,10 +146,13 @@ function App() {
 
   const [scienceFeed, setScienceFeed] = useState([]);
   const [scienceStats, setScienceStats] = useState({ totalFeedItems: 0, publishedArticles: 0, indexedJournals: 0, disciplineCounts: {} });
+  const [scienceSources, setScienceSources] = useState([]);
+  const [scienceFeedStatus, setScienceFeedStatus] = useState(null);
   const [feedCategory, setFeedCategory] = useState('All');
   const [feedQuery, setFeedQuery] = useState('');
 
   const [opportunities, setOpportunities] = useState([]);
+  const [opportunityFeed, setOpportunityFeed] = useState({ configured: false, ok: false, stale: false });
   const [oppType, setOppType] = useState('All');
   const [oppQuery, setOppQuery] = useState('');
 
@@ -260,10 +263,13 @@ function App() {
         const d = await safeJson(sciRes);
         setScienceFeed(Array.isArray(d.items) ? d.items : []);
         if (d.stats) setScienceStats(d.stats);
+        setScienceSources(Array.isArray(d.liveFeedSources) ? d.liveFeedSources : []);
+        setScienceFeedStatus(d.feedStatus || null);
       }
       if (oppRes.ok) {
         const d = await safeJson(oppRes);
         setOpportunities(Array.isArray(d.items) ? d.items : []);
+        if (d.feed) setOpportunityFeed(d.feed);
       }
       if (jouRes.ok) {
         const d = await safeJson(jouRes);
@@ -320,9 +326,45 @@ function App() {
     }
   }
 
+  async function refreshLiveData() {
+    try {
+      const [sciRes, oppRes, jouRes, headRes] = await Promise.all([
+        fetch(`${API}/science-feed`),
+        fetch(`${API}/opportunities`),
+        fetch(`${API}/journals`),
+        fetch(`${API}/headlines`),
+      ]);
+      if (sciRes.ok) {
+        const d = await safeJson(sciRes);
+        setScienceFeed(Array.isArray(d.items) ? d.items : []);
+        if (d.stats) setScienceStats(d.stats);
+        setScienceSources(Array.isArray(d.liveFeedSources) ? d.liveFeedSources : []);
+        setScienceFeedStatus(d.feedStatus || null);
+      }
+      if (oppRes.ok) {
+        const d = await safeJson(oppRes);
+        setOpportunities(Array.isArray(d.items) ? d.items : []);
+        if (d.feed) setOpportunityFeed(d.feed);
+      }
+      if (jouRes.ok) {
+        const d = await safeJson(jouRes);
+        setJournals(Array.isArray(d.items) ? d.items : []);
+      }
+      if (headRes.ok) {
+        const d = await safeJson(headRes);
+        setHeadlines(Array.isArray(d.items) ? d.items : []);
+      }
+    } catch { /* background refresh is best-effort; keep existing items */ }
+  }
+
   useEffect(() => {
     loadSessionUser();
     loadAllData();
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(refreshLiveData, 30 * 60 * 1000);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -446,7 +488,7 @@ function App() {
     return opportunities.filter((item) => {
       const typeOk = oppType === 'All' || item.type === oppType;
       const q = oppQuery.trim().toLowerCase();
-      const qOk = !q || `${item.title} ${item.organization} ${item.eligibility} ${item.location}`.toLowerCase().includes(q);
+      const qOk = !q || `${item.title} ${item.organization} ${item.eligibility} ${item.location} ${item.summary} ${item.sourceName}`.toLowerCase().includes(q);
       return typeOk && qOk;
     });
   }, [opportunities, oppType, oppQuery]);
@@ -1079,7 +1121,7 @@ function App() {
               <div className="grid-3">
                 {scienceFeed.slice(0, 6).map((item) => (
                   <article className="card" key={item._id}>
-                    <span className="tag">{item.category}{item.isSampleData ? ' · Sample Entry' : ''}</span>
+                    <span className="tag">{item.category}{item.isFeedItem ? ' · Live Feed' : ''}</span>
                     <h3>{item.title}</h3>
                     <p>{excerpt(item.summary, 180)}</p>
                     <div className="card-foot">
@@ -1088,7 +1130,12 @@ function App() {
                     </div>
                   </article>
                 ))}
-                {!scienceFeed.length && <p className="muted">No science feed items yet.</p>}
+                {!scienceFeed.length && (
+                  <p className="muted">
+                    No live science items yet. NASA, ScienceDaily, Phys.org, Nature and WHO feeds refresh automatically;
+                    if the server is offline, this section stays empty instead of showing sample content.
+                  </p>
+                )}
               </div>
             </section>
 
@@ -1179,7 +1226,7 @@ function App() {
                       </div>
                     </div>
                   </article>
-                )) : <p className="muted">No published articles match yet. Seed demo data or publish articles from the Admin Dashboard.</p>}
+                )) : <p className="muted">No published articles yet. Published articles from the Admin Dashboard will appear here.</p>}
               </div>
 
               {issues.length > 0 && (
@@ -1211,7 +1258,7 @@ function App() {
               <div>
                 <p className="eyebrow">SCIENCE DASHBOARD &amp; LIVE SCIENCE FEED</p>
                 <h2>Scientific Disciplines, Research Overview &amp; Verified Updates</h2>
-                <p className="muted">Each feed item displays its publisher, publication date, and direct source URL. External live news APIs can be connected via environment variables without fabricating items.</p>
+                <p className="muted">Live science news is fetched on the server from NASA, ScienceDaily, Phys.org, Nature and WHO with caching and timeouts. Each item shows its publisher, date and original source link. If a source is offline, existing items stay and empty sections show a clean message.</p>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -1268,7 +1315,7 @@ function App() {
             <div className="grid-3">
               {filteredScienceFeed.map((item) => (
                 <article className="card" key={item._id}>
-                  <span className="tag">{item.category}{item.isSampleData ? ' · Sample Entry' : ''}</span>
+                  <span className="tag">{item.category}{item.isFeedItem ? ' · Live Feed' : ''}</span>
                   <h3>{item.title}</h3>
                   <p>{item.summary}</p>
                   <div className="card-foot">
@@ -1277,7 +1324,18 @@ function App() {
                   </div>
                 </article>
               ))}
+              {!filteredScienceFeed.length && (
+                <p className="muted">
+                  {scienceFeed.length
+                    ? 'No science items match this filter.'
+                    : 'No live science items yet. Live feeds refresh automatically every 30 minutes; check back shortly or use Refresh in the Admin Dashboard.'}
+                </p>
+              )}
             </div>
+            <p className="muted" style={{ marginTop: 12 }}>
+              Live sources: {scienceSources.length ? scienceSources.map((s) => s.name).join(', ') : 'not configured'}
+              {scienceFeedStatus?.completedAt ? ` · Last refresh: ${formatDate(scienceFeedStatus.completedAt)} · ${scienceFeedStatus.message}` : ''}
+            </p>
           </section>
         )}
 
@@ -1353,18 +1411,38 @@ function App() {
             <div className="grid-3">
               {filteredOpportunities.map((op) => (
                 <article className="card" key={op._id}>
-                  <span className="tag">{op.type}{op.isSampleData ? ' · Sample' : ''}</span>
+                  <span className="tag">{op.type}{op.isFeedItem ? ' · Live Feed' : ''}{op.isSampleData ? ' · Sample' : ''}</span>
                   <h3>{op.title}</h3>
-                  <p><strong>Organization:</strong> {op.organization} ({op.location})</p>
+                  <p><strong>{op.isFeedItem ? 'Source' : 'Organization'}:</strong> {op.organization}{op.location ? ` (${op.location})` : ''}</p>
                   <p><strong>Eligibility:</strong> {op.eligibility}</p>
-                  <p><strong>Deadline:</strong> {formatDate(op.deadline)}</p>
+                  {op.deadline ? (
+                    <p><strong>Deadline:</strong> {formatDate(op.deadline)}</p>
+                  ) : op.publishedAt ? (
+                    <p><strong>Published:</strong> {formatDate(op.publishedAt)}</p>
+                  ) : null}
                   <div className="card-foot">
                     <span>{op.summary || 'Official notification'}</span>
-                    <a href={op.applyUrl} target="_blank" rel="noopener noreferrer">Official Link <ExternalLink size={13} /></a>
+                    <a href={op.isFeedItem ? op.sourceUrl || op.applyUrl : op.applyUrl} target="_blank" rel="noopener noreferrer">
+                      {op.isFeedItem ? 'Original Article' : 'Official Link'} <ExternalLink size={13} />
+                    </a>
                   </div>
                 </article>
               ))}
+              {!filteredOpportunities.length && (
+                <p className="muted">
+                  {opportunities.length
+                    ? 'No jobs or exam notifications match this filter.'
+                    : 'No jobs or exam notifications are available right now. Admin-published entries and optional live RSS feeds will appear here automatically.'}
+                </p>
+              )}
             </div>
+            {opportunityFeed.configured && (
+              <p className="muted" style={{ marginTop: 12 }}>
+                Jobs &amp; Exams feed items are keyword-filtered and labelled separately from admin-published notifications.
+                {opportunityFeed.lastSuccessAt ? ` Last feed refresh: ${formatDate(opportunityFeed.lastSuccessAt)}.` : ''}
+                {opportunityFeed.errorCount ? ' Some external feed sources could not be reached; admin entries are still shown.' : ''}
+              </p>
+            )}
           </section>
         )}
 
@@ -1404,18 +1482,25 @@ function App() {
             <div className="grid-3">
               {filteredJournals.map((j) => (
                 <article className="card" key={j._id}>
-                  <span className="tag">{j.scope} · {j.accessType || 'Access info'}</span>
+                  <span className="tag">{j.scope} · {j.accessType || 'Access info'}{j.isFeedItem ? ' · OpenAlex Live Index' : ''}</span>
                   <h3>{j.name}</h3>
                   <p><strong>Publisher:</strong> {j.publisher}</p>
                   <p><strong>Discipline:</strong> {j.discipline}</p>
                   {j.issn ? <p><strong>ISSN:</strong> {j.issn}</p> : null}
                   <p>{j.description}</p>
                   <div className="card-foot">
-                    <span>Verified Reference</span>
+                    <span>{j.isFeedItem ? 'Live OpenAlex record' : 'Verified Reference'}</span>
                     <a href={j.url} target="_blank" rel="noopener noreferrer">Visit Journal <ExternalLink size={13} /></a>
                   </div>
                 </article>
               ))}
+              {!filteredJournals.length && (
+                <p className="muted">
+                  {journals.length
+                    ? 'No journals match this filter.'
+                    : 'No journal entries available yet. OpenAlex live indexing refreshes automatically, and admins can add verified journal records.'}
+                </p>
+              )}
             </div>
           </section>
         )}

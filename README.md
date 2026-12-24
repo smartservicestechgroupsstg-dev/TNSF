@@ -4,7 +4,7 @@ Independent district project adapted from the supplied ZIP, inspired by https://
 ## Windows / VS Code setup
 1. Install Node.js 22 LTS, npm, Docker Desktop, and PostgreSQL 16 support through Docker. Extract this archive and open the folder containing this README in VS Code.
 2. In PowerShell run `Copy-Item backend/.env.example backend/.env`. Set `DATABASE_URL` in `backend/.env` to your local PostgreSQL connection (URL-encode special characters in the password), and set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (14+ characters), and `JWT_SECRET` (32+ characters). Generate a secret using `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`. Never publish `.env`.
-3. Set `$env:POSTGRES_PASSWORD` in PowerShell and start PostgreSQL with `docker compose -f database/postgres/docker-compose.yml up -d`. Run `npm run setup`, then `npm run seed:admin`. Optionally run `npm run seed:demo` for sample content only.
+3. Set `$env:POSTGRES_PASSWORD` in PowerShell and start PostgreSQL with `docker compose -f database/postgres/docker-compose.yml up -d`. Run `npm run setup`, then `npm run seed:admin`. Live science/journal data is fetched automatically after the API starts; there is no sample-data seeding. If you have an older database with demo rows, run `npm run cleanup:demo -- --dry-run` first and then `npm run cleanup:demo` to remove them safely.
 4. Open two terminals in the project root: run `npm run api` in one and `npm run frontend` in the other. API health: http://localhost:8000/api/health (`dbConnected` should be true). Public: http://localhost:5173. Admin: http://localhost:5173/admin. Login with your configured admin credentials.
 For a containerized API instead of `npm run api`, set `$env:DATABASE_URL = "postgresql://tnsf:$([uri]::EscapeDataString($env:POSTGRES_PASSWORD))@postgres:5432/tnsf"` in the Docker terminal and run `docker compose up -d --build`. Do not run both API modes at once.
 5. Run `npm test` and `npm run build`. Production frontend output: `frontend/dist`. Set `VITE_API_BASE` to the deployed API URL ending in `/api` before building the frontend, set backend CORS URLs to the same deployed frontend origin (no `/admin` path), use HTTPS, secure PostgreSQL and persistent uploads.
@@ -33,7 +33,43 @@ Administrators, super admins and editors can manage the following from the Admin
 - **Journal Approvals** tab: review pending member journal submissions, view the manuscript, then approve and publish or reject with a note. Overview shows pending counts.
 - Public **Home** includes the history timeline, members, activity highlights, and **Latest Scientific Happenings Around the World** with global science source links. Uploaded files are stored under `backend/uploads` and served from `/uploads`.
 
-Run `npm run seed:demo` to optionally load clearly labelled sample programs, projects, press releases, timeline/members and ticker headlines for local verification; replace all sample content with verified TNSF records before launch.
+Run `npm run cleanup:demo` to remove old placeholder/sample rows created by earlier demo seeds from programs, student projects, press releases, timeline, members, academy profile, science items, journals, opportunities, live sessions, contests, videos, community posts, notifications, ticker headlines, articles and issues. The script is safe to run repeatedly and matches rows flagged `is_sample_data` or known seeded sample slugs/titles. Use `npm run cleanup:demo -- --dry-run` to preview counts without deleting anything. Demo seeding is disabled so placeholder content cannot be added back; real TNSF content is managed from the Admin Dashboard and public empty states stay clean.
+
+## Live external feeds (free, no API key required)
+
+The backend fetches free, public external data on the server with timeouts, caching and graceful failure. Existing admin/member data is never overwritten and nothing is fabricated when a source is unavailable.
+
+- **Science news** — NASA (`https://www.nasa.gov/feed/`), ScienceDaily (`https://www.sciencedaily.com/rss/all.xml`), Phys.org (`https://phys.org/rss-feed/`), Nature (`https://www.nature.com/nature.rss`) and WHO (`https://www.who.int/rss-feeds/news-english.xml`). RSS 2.0, RDF and Atom formats are parsed, HTML summaries are stripped, categories are mapped to the eight science dashboard categories, and items are upserted into `science_items` by source URL. Live items are shown in the science dashboard, homepage world-science section, and automatically in `/api/headlines` (the scrolling ticker) alongside admin ticker headlines, published press releases and notifications. They are labelled as live feed items and link to the original source.
+- **Science journals** — OpenAlex Sources API (`https://api.openalex.org/sources`, journals sorted by works count). Journals are stored in `journal_entries` and deduplicated by `openalex_id`. A free `OPENALEX_API_KEY` is optional (anonymous requests share a small daily limit); `OPENALEX_MAILTO` is optional too.
+- **Jobs & Exams** — admin-created opportunities remain primary. Optionally set `OPPORTUNITY_FEED_URLS` to one or more comma-separated free RSS/Atom feed URLs. Feed items are keyword-filtered (job, exam, recruitment, notification, vacancy, result, admit card, fellowship, scholarship, internship, etc.), labelled as live feed items, show the feed source name and link to the original article, and are cached in memory for 45 minutes (configurable 30–60 minutes). A failing or slow feed never breaks admin entries, the public page or the API; when both admin and feed sources are empty, a clean empty state is shown.
+
+Refresh behavior:
+
+- Science feeds refresh on API startup and every `SCIENCE_FEED_REFRESH_MINUTES` (default 30). OpenAlex refreshes on startup and every `OPENALEX_REFRESH_MINUTES` (default 360).
+- Admins, super admins and editors can force a refresh from **Admin Dashboard → Overview & Analytics → Live External Feeds** using the **Refresh Science News**, **Refresh Journals (OpenAlex)** and **Refresh Jobs & Exams Feed** buttons. These call `POST /api/admin/science-feed/refresh`, `POST /api/admin/journals/refresh` and `POST /api/admin/opportunities/refresh` and require staff authentication. Refresh actions are recorded in the audit log.
+- The public site refreshes live science, jobs, journals and ticker data every 30 minutes while open and after a manual page reload.
+- If there is no internet access, the server still starts and every page/API works with cached rows or clean empty states. Failed refreshes keep previously stored rows and never show sample/fake content.
+
+Environment variables (see `backend/.env.example` and `.env.example`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `LIVE_FEEDS_ENABLED` | `true` | Set to `false` to disable all external feed and OpenAlex fetching |
+| `SCIENCE_FEED_NASA_URL`, `SCIENCE_FEED_SCIENCEDAILY_URL`, `SCIENCE_FEED_PHYSORG_URL`, `SCIENCE_FEED_NATURE_URL`, `SCIENCE_FEED_WHO_URL` | public feed URLs above | Override or clear individual science feed URLs |
+| `SCIENCE_FEED_REFRESH_MINUTES` | `30` | Auto-refresh interval (5–1440 minutes); use 30–60 for normal operation |
+| `SCIENCE_FEED_TIMEOUT_MS` | `10000` | Per-request timeout for science feeds (500–30000 ms) |
+| `OPENALEX_ENABLED` | `true` | Set to `false` to skip OpenAlex journal syncing |
+| `OPENALEX_API_URL` | `https://api.openalex.org/sources` | OpenAlex sources endpoint |
+| `OPENALEX_API_KEY` | empty | Optional free OpenAlex API key |
+| `OPENALEX_MAILTO` | empty | Optional contact email parameter for OpenAlex |
+| `OPENALEX_PAGES` | `2` | Number of OpenAlex result pages (1–5, 100 per page) |
+| `OPENALEX_TIMEOUT_MS` | `10000` | OpenAlex request timeout (500–30000 ms) |
+| `OPENALEX_REFRESH_MINUTES` | `360` | OpenAlex auto-refresh interval (30–1440 minutes) |
+| `OPPORTUNITY_FEED_URLS` | empty | Optional comma-separated RSS/Atom URLs for Jobs & Exams |
+| `OPPORTUNITY_FEED_REFRESH_MINUTES` | `45` | Opportunity feed cache duration (30–60 minutes) |
+| `OPPORTUNITY_FEED_TIMEOUT_MS` | `8000` | Per-request timeout for opportunity feeds (500–30000 ms) |
+
+Existing `.env` files with legacy `SCIENCE_NEWS_API_URL` / `SCIENCE_NEWS_API_KEY` entries can remove them; those variables are no longer used. Apply the updated `database/postgres/schema.sql` before starting the upgraded backend so the new feed columns and unique indexes exist.
 
 ## Journal plagiarism check — Tanglish guide
 

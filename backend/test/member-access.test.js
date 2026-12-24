@@ -34,6 +34,10 @@ test('guest submissions require login before files are stored', async (t) => {
     const patchRes = await fetch(base + '/' + route + '/00000000-0000-4000-8000-000000000000', { method: 'PATCH' });
     assert.equal(patchRes.status, 401, route + ' patch');
   }
+  for (const route of ['admin/science-feed/refresh', 'admin/journals/refresh', 'admin/opportunities/refresh']) {
+    const res = await fetch(base + '/' + route, { method: 'POST' });
+    assert.equal(res.status, 401, route);
+  }
   for (const route of ['articles/00000000-0000-4000-8000-000000000000/approve', 'articles/00000000-0000-4000-8000-000000000000/reject']) {
     const res = await fetch(base + '/admin/' + route, { method: 'PATCH' });
     assert.equal(res.status, 401, route);

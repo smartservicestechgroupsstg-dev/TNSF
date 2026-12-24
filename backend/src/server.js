@@ -17,6 +17,51 @@ import { createScreening } from './screening.js';
 import { scanQuetext } from './quetext.js';
 import { checkSubmission, contentKey, manuscriptWordCount } from './submissionCheck.js';
 import { moderateFields, filterText } from './moderation.js';
+import { scienceSourcesFromConfig, syncScienceFeeds } from './liveScience.js';
+import { createOpportunityFeedService, filterOpportunityItems, parseOpportunityFeedUrls } from './liveOpportunities.js';
+import { syncOpenAlexJournals } from './openAlexJournals.js';
+
+const scienceSources = scienceSourcesFromConfig(config);
+const opportunityFeedService = createOpportunityFeedService({
+  urls: config.liveFeedsEnabled ? parseOpportunityFeedUrls(config.opportunityFeedUrls) : [],
+  ttlMs: config.opportunityFeedRefreshMinutes * 60 * 1000,
+  timeoutMs: config.opportunityFeedTimeoutMs,
+});
+const feedState = {
+  science: null,
+  journals: null,
+};
+
+async function refreshScienceFeeds() {
+  if (!config.liveFeedsEnabled) {
+    return {
+      ok: false, partial: false, totalFetched: 0, totalWritten: 0, sources: [],
+      completedAt: new Date().toISOString(),
+      message: 'Live feeds are disabled (LIVE_FEEDS_ENABLED=false).',
+    };
+  }
+  const result = await syncScienceFeeds({
+    queryFn: query, sources: scienceSources, timeoutMs: config.scienceFeedTimeoutMs,
+  });
+  feedState.science = result;
+  return result;
+}
+
+async function refreshOpenAlexJournals() {
+  if (!config.liveFeedsEnabled || !config.openAlexEnabled) {
+    return {
+      ok: false, totalFetched: 0, totalWritten: 0, completedAt: new Date().toISOString(),
+      message: 'OpenAlex journal sync is disabled by environment settings.',
+    };
+  }
+  const result = await syncOpenAlexJournals({
+    queryFn: query, apiUrl: config.openAlexApiUrl, apiKey: config.openAlexApiKey,
+    mailto: config.openAlexMailto, pages: config.openAlexPages,
+    timeoutMs: config.openAlexTimeoutMs,
+  });
+  feedState.journals = result;
+  return result;
+}
 
 const incomingDir = path.join(config.uploadDir, '.incoming');
 fs.mkdirSync(incomingDir, { recursive: true });
@@ -481,8 +526,8 @@ app.get('/api/articles', async (req, res, next) => {
              ) END AS issue,
              COALESCE((SELECT jsonb_agg(jsonb_build_object('name', au.name, 'affiliation', au.affiliation, 'email', au.email) ORDER BY au.position)
                        FROM article_authors au WHERE au.article_id = a.id), '[]'::jsonb) AS authors,
-             COALESCE((SELECT jsonb_agg(k.keyword ORDER BY k.keyword)
-                       FROM article_keywords k WHERE k.article_id = a.id ORDER BY k.position), '[]'::jsonb) AS keywords,
+             COALESCE((SELECT jsonb_agg(k.keyword ORDER BY k.position)
+                       FROM article_keywords k WHERE k.article_id = a.id), '[]'::jsonb) AS keywords,
              COALESCE((SELECT jsonb_agg(r.reference_text ORDER BY r.position)
                        FROM article_references r WHERE r.article_id = a.id), '[]'::jsonb) AS "references"
         FROM articles a LEFT JOIN issues i ON i.id = a.issue_id
@@ -587,24 +632,34 @@ app.get('/api/issues', async (req, res, next) => {
 app.get('/api/science-feed', async (req, res, next) => {
   try {
     const values = [];
-    const where = [];
+    const where = ['is_sample_data = FALSE'];
     if (req.query.category && req.query.category !== 'All') { values.push(String(req.query.category).slice(0, 100)); where.push("category = $" + values.length); }
     if (req.query.q) { values.push('%' + String(req.query.q).slice(0, 80) + '%'); where.push("(title ILIKE $" + values.length + " OR summary ILIKE $" + values.length + " OR publisher ILIKE $" + values.length + ")"); }
-    const clause = where.length ? "WHERE " + where.join(" AND ") : "";
+    const clause = 'WHERE ' + where.join(' AND ');
     const [items, counts, totals] = await Promise.all([
       query(`SELECT id AS "_id", title, summary, category, publisher, source_url AS "sourceUrl",
                     published_at AS "publishedAt", trending, is_sample_data AS "isSampleData",
+                    is_feed_item AS "isFeedItem", feed_source AS "feedSource",
                     created_at AS "createdAt", updated_at AS "updatedAt"
                FROM science_items ${clause} ORDER BY published_at DESC, id DESC LIMIT 50`, values),
-      query("SELECT category, COUNT(*)::int AS count FROM science_items GROUP BY category"),
-      query(`SELECT (SELECT COUNT(*)::int FROM science_items) AS feed,
+      query("SELECT category, COUNT(*)::int AS count FROM science_items WHERE is_sample_data = FALSE GROUP BY category"),
+      query(`SELECT (SELECT COUNT(*)::int FROM science_items WHERE is_sample_data = FALSE) AS feed,
                     (SELECT COUNT(*)::int FROM articles WHERE status = 'published') AS articles,
                     (SELECT COUNT(*)::int FROM journal_entries) AS journals`)
     ]);
     const categories = ['Space & Astronomy', 'AI & Technology', 'Physics', 'Chemistry', 'Biology', 'Environment', 'Experiments', 'Research'];
     const countsByCategory = Object.fromEntries(categories.map((cat) => [cat, 0]));
     for (const row of counts.rows) countsByCategory[row.category] = row.count;
-    res.json({ items: items.rows, stats: { totalFeedItems: totals.rows[0].feed, publishedArticles: totals.rows[0].articles, indexedJournals: totals.rows[0].journals, disciplineCounts: countsByCategory }, externalFeedConfigured: Boolean(config.newsApiUrl) });
+    res.json({
+      items: items.rows,
+      stats: { totalFeedItems: totals.rows[0].feed, publishedArticles: totals.rows[0].articles, indexedJournals: totals.rows[0].journals, disciplineCounts: countsByCategory },
+      externalFeedConfigured: config.liveFeedsEnabled && scienceSources.length > 0,
+      liveFeedSources: scienceSources.map((source) => ({ key: source.key, name: source.name })),
+      feedStatus: feedState.science ? {
+        ok: feedState.science.ok, partial: feedState.science.partial,
+        completedAt: feedState.science.completedAt, message: feedState.science.message,
+      } : null,
+    });
   } catch (e) { next(e); }
 });
 
@@ -612,17 +667,49 @@ app.get('/api/science-feed', async (req, res, next) => {
 
 app.get('/api/opportunities', async (req, res, next) => {
   try {
-    const values = [];
-    const where = [];
-    if (req.query.type && req.query.type !== 'All') { values.push(String(req.query.type).slice(0, 100)); where.push("type = $" + values.length); }
-    if (req.query.q) { values.push('%' + String(req.query.q).slice(0, 80) + '%'); where.push("(title ILIKE $" + values.length + " OR organization ILIKE $" + values.length + " OR eligibility ILIKE $" + values.length + " OR location ILIKE $" + values.length + ")"); }
     const result = await query(`
       SELECT id AS "_id", title, organization, type, eligibility, deadline, location,
              apply_url AS "applyUrl", summary, is_sample_data AS "isSampleData",
              created_at AS "createdAt", updated_at AS "updatedAt"
-        FROM opportunities ${where.length ? "WHERE " + where.join(" AND ") : ""}
-       ORDER BY deadline ASC, id DESC LIMIT 100`, values);
-    res.json({ items: result.rows });
+        FROM opportunities
+       WHERE is_sample_data = FALSE
+       ORDER BY deadline ASC, id DESC LIMIT 200`);
+    const adminItems = result.rows.map((row) => ({ ...row, isFeedItem: false, sourceType: 'admin' }));
+
+    let feedItems = [];
+    let feedStatus = {
+      configured: opportunityFeedService.configured, ok: false, partial: false,
+      stale: false, lastAttemptAt: null, lastSuccessAt: null, errors: [], sources: [],
+    };
+    try {
+      const feed = await opportunityFeedService.getItems();
+      feedItems = Array.isArray(feed.items) ? feed.items : [];
+      feedStatus = feed.status || feedStatus;
+    } catch (error) {
+      feedStatus = {
+        ...feedStatus,
+        errors: [{ error: String(error?.message || 'Opportunity feeds unavailable').slice(0, 300) }],
+      };
+    }
+
+    const type = req.query.type && req.query.type !== 'All' ? String(req.query.type).slice(0, 100) : 'All';
+    const q = req.query.q ? String(req.query.q).slice(0, 80) : '';
+    const items = [
+      ...filterOpportunityItems(adminItems, { type, q }),
+      ...filterOpportunityItems(feedItems, { type, q }),
+    ];
+    res.json({
+      items,
+      feed: {
+        configured: Boolean(feedStatus.configured),
+        ok: Boolean(feedStatus.ok),
+        partial: Boolean(feedStatus.partial),
+        stale: Boolean(feedStatus.stale),
+        lastAttemptAt: feedStatus.lastAttemptAt || null,
+        lastSuccessAt: feedStatus.lastSuccessAt || null,
+        errorCount: Array.isArray(feedStatus.errors) ? feedStatus.errors.length : 0,
+      },
+    });
   } catch (e) { next(e); }
 });
 
@@ -636,10 +723,12 @@ app.get('/api/journals', async (req, res, next) => {
     if (req.query.q) { values.push('%' + String(req.query.q).slice(0, 80) + '%'); where.push("(name ILIKE $" + values.length + " OR publisher ILIKE $" + values.length + " OR discipline ILIKE $" + values.length + ")"); }
     const result = await query(`
       SELECT id AS "_id", name, publisher, scope, discipline, issn,
-             access_type AS "accessType", url, description, created_at AS "createdAt", updated_at AS "updatedAt"
+             access_type AS "accessType", url, description,
+             openalex_id AS "openalexId", is_feed_item AS "isFeedItem",
+             feed_source AS "feedSource", created_at AS "createdAt", updated_at AS "updatedAt"
         FROM journal_entries ${where.length ? "WHERE " + where.join(" AND ") : ""}
-       ORDER BY name ASC LIMIT 100`, values);
-    res.json({ items: result.rows });
+       ORDER BY name ASC LIMIT 300`, values);
+    res.json({ items: result.rows, liveJournalsConfigured: config.liveFeedsEnabled && config.openAlexEnabled });
   } catch (e) { next(e); }
 });
 
@@ -1110,8 +1199,10 @@ app.get('/api/headlines', async (_req, res, next) => {
          ORDER BY published_at DESC LIMIT 6`),
       query(`
         SELECT id AS "_id", title AS text, source_url AS "linkUrl", category,
+               publisher AS "sourceName", is_feed_item AS "isFeedItem",
                published_at AS "publishedAt"
           FROM science_items
+         WHERE is_sample_data = FALSE
          ORDER BY published_at DESC LIMIT 8`),
       query(`
         SELECT id AS "_id", title AS text, link_url AS "linkUrl", category,
@@ -1534,6 +1625,15 @@ app.post('/api/admin/opportunities',requireAuth,requireRole(...staffRoles),moder
 app.post('/api/admin/journals',requireAuth,requireRole(...staffRoles),moderateFields(['description']),async(req,res,next)=>{
  try{const p=z.object({name:z.string().trim().min(3).max(240),publisher:z.string().trim().min(2).max(200),scope:z.enum(['Indian','International','Open-Access','Research Report','Educational Resource']).default('Open-Access'),discipline:z.string().max(120).optional().default('Multidisciplinary Science'),issn:z.string().max(50).optional().default(''),accessType:z.string().max(100).optional().default('Open Access'),url:z.string().url().max(500),description:z.string().max(1500).optional().default('')}).safeParse(req.body);if(!p.success)return res.status(400).json({error:'Invalid journal entry',details:p.error.issues});const d=p.data;const r=await query(`INSERT INTO journal_entries(name,publisher,scope,discipline,issn,access_type,url,description) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id AS "_id",name,publisher,scope,discipline,issn,access_type AS "accessType",url,description,created_at AS "createdAt",updated_at AS "updatedAt"`,[d.name,d.publisher,d.scope,d.discipline,d.issn,d.accessType,d.url,d.description]);res.status(201).json({item:r.rows[0]});}catch(e){next(e);}
 });
+app.post('/api/admin/science-feed/refresh',requireAuth,requireRole(...staffRoles),async(req,res,next)=>{
+ try{const result=await refreshScienceFeeds();await recordAudit(req,'REFRESH_SCIENCE_FEED','ScienceFeed','',result.message);res.json({result,status:result});}catch(e){next(e);}
+});
+app.post('/api/admin/journals/refresh',requireAuth,requireRole(...staffRoles),async(req,res,next)=>{
+ try{const result=await refreshOpenAlexJournals();await recordAudit(req,'REFRESH_JOURNALS','JournalDirectory','',result.message);res.json({result,status:result});}catch(e){next(e);}
+});
+app.post('/api/admin/opportunities/refresh',requireAuth,requireRole(...staffRoles),async(req,res,next)=>{
+ try{const feed=await opportunityFeedService.refresh();let message='Opportunity feeds refreshed.';if(!feed.status.configured)message='OPPORTUNITY_FEED_URLS is not configured. Admin entries are unaffected.';else if(feed.status.partial)message='Some opportunity feeds could not be reached. Admin entries and cached items were kept.';else if(!feed.status.ok)message=feed.items.length?'Opportunity feeds could not be reached. Admin entries and cached items were kept.':'Opportunity feeds could not be reached. Admin entries are unaffected.';const result={...feed.status,itemCount:feed.items.length,message};await recordAudit(req,'REFRESH_OPPORTUNITY_FEEDS','OpportunityFeed','',result.message);res.json({result,status:feed.status,itemCount:feed.items.length});}catch(e){next(e);}
+});
 app.post('/api/admin/live-sessions',requireAuth,requireRole(...staffRoles),moderateFields(['title','description']),async(req,res,next)=>{
  try{const p=z.object({title:z.string().trim().min(4).max(240),speaker:z.string().trim().min(2).max(160),sessionType:z.enum(['Live Webinar','Science Seminar','Online Class','Recorded Session']).default('Live Webinar'),scheduledAt:z.string().datetime(),streamUrl:z.string().max(500).optional().default(''),recordingUrl:z.string().max(500).optional().default(''),description:z.string().max(2000).optional().default('')}).safeParse(req.body);if(!p.success)return res.status(400).json({error:'Invalid live session payload',details:p.error.issues});const d=p.data;const r=await query(`INSERT INTO live_sessions(title,speaker,session_type,scheduled_at,stream_url,recording_url,description) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id AS "_id",title,speaker,session_type AS "sessionType",scheduled_at AS "scheduledAt",stream_url AS "streamUrl",recording_url AS "recordingUrl",description,created_at AS "createdAt",updated_at AS "updatedAt"`,[d.title,d.speaker,d.sessionType,new Date(d.scheduledAt),d.streamUrl,d.recordingUrl,d.description]);res.status(201).json({session:r.rows[0]});}catch(e){next(e);}
 });
@@ -1886,12 +1986,40 @@ app.use((err, _req, res, next) => {
   });
 });
 
+let liveFeedTimers = [];
+
+function startLiveFeedSync() {
+  if (!config.liveFeedsEnabled) {
+    console.log('[live-feeds] Live external feeds are disabled (LIVE_FEEDS_ENABLED=false).');
+    return;
+  }
+  const run = (label, task) => Promise.resolve()
+    .then(task)
+    .then((result) => console.log(`[live-feeds] ${label}: ${result?.message || 'done'}`))
+    .catch((err) => console.warn(`[live-feeds] ${label} failed: ${String(err?.message || err).slice(0, 300)}`));
+
+  run('science feeds on startup', refreshScienceFeeds);
+  if (config.openAlexEnabled) run('journal indexing on startup', refreshOpenAlexJournals);
+
+  liveFeedTimers = [
+    setInterval(() => run('science feeds scheduled refresh', refreshScienceFeeds), config.scienceFeedRefreshMinutes * 60 * 1000),
+  ];
+  if (config.openAlexEnabled) {
+    liveFeedTimers.push(setInterval(
+      () => run('journal indexing scheduled refresh', refreshOpenAlexJournals),
+      config.openAlexRefreshMinutes * 60 * 1000,
+    ));
+  }
+  for (const timer of liveFeedTimers) timer.unref?.();
+}
+
 async function startServer() {
   try { await checkDatabaseConnection(); console.log('PostgreSQL connected'); }
   catch (err) { console.error('Failed to connect to PostgreSQL:', err.message); process.exit(1); }
   const server=app.listen(config.port,()=>console.log(`API listening on ${config.port}`));
   server.on('error',err=>{if(err.code==='EADDRINUSE')console.error(`Port ${config.port} is already in use. Stop the other process or set PORT to a different value.`);else console.error('Server error:',err);process.exit(1);});
-  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{console.log(`Received ${signal}, shutting down...`);server.close(async()=>{await closeDatabase();process.exit(0);});});
+  startLiveFeedSync();
+  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{console.log(`Received ${signal}, shutting down...`);for(const timer of liveFeedTimers)clearInterval(timer);server.close(async()=>{await closeDatabase();process.exit(0);});});
 }
 
 if (process.env.SKIP_SERVER_LISTEN !== 'true') {

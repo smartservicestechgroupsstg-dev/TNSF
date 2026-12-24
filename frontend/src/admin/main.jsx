@@ -322,6 +322,49 @@ function App() {
               <div className="stat-card"><b>{counts.projects ?? 0}</b><span>Student Projects</span></div>
               <div className="stat-card"><b>{counts.pressReleases ?? 0}</b><span>Press Releases</span></div>
             </div>
+            <div className="panel" style={{ marginTop: 18 }}>
+              <h3>Live External Feeds</h3>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Science news (NASA, ScienceDaily, Phys.org, Nature, WHO), OpenAlex journals and optional Jobs &amp; Exams RSS feeds
+                are cached on the server. Refreshing never deletes admin-created entries; if a source is offline, existing items stay visible.
+              </p>
+              <div className="row-actions" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={handleAction(async () => {
+                    const data = await api('/admin/science-feed/refresh', { method: 'POST' });
+                    setNotice(data.result?.message || data.status?.message || 'Science feeds refreshed.');
+                    loadAll(token);
+                  })}
+                >
+                  <RefreshCw size={14} /> Refresh Science News
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={handleAction(async () => {
+                    const data = await api('/admin/journals/refresh', { method: 'POST' });
+                    setNotice(data.result?.message || data.status?.message || 'OpenAlex journals refreshed.');
+                    loadAll(token);
+                  })}
+                >
+                  <RefreshCw size={14} /> Refresh Journals (OpenAlex)
+                </button>
+                <button
+                  type="button"
+                  className="btn secondary"
+                  onClick={handleAction(async () => {
+                    const data = await api('/admin/opportunities/refresh', { method: 'POST' });
+                    const count = data.itemCount ?? data.result?.itemCount ?? 0;
+                    setNotice(`${data.result?.message || 'Jobs & Exams feeds refreshed.'} (${count} feed item${count === 1 ? '' : 's'})`);
+                    loadAll(token);
+                  })}
+                >
+                  <RefreshCw size={14} /> Refresh Jobs &amp; Exams Feed
+                </button>
+              </div>
+            </div>
             <div className="panel">
               <h3>Recent Articles</h3>
               <table>

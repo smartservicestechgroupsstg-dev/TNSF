@@ -5,7 +5,7 @@
     "setup": "npm --prefix backend install && npm --prefix frontend install",
     "api": "npm --prefix backend run dev",
     "seed:admin": "npm --prefix backend run seed:admin",
-    "seed:demo": "npm --prefix backend run seed:demo",
+    "cleanup:demo": "npm --prefix backend run cleanup:demo --",
     "build": "npm --prefix frontend run build",
     "test": "node --test backend/test/*.test.js",
     "frontend": "npm --prefix frontend run dev"
