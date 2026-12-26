@@ -4,7 +4,10 @@ Port of `backend/` (Express + PostgreSQL) to Cloudflare Workers. The route handl
 as-is from `backend/src/server.js` (copied to `src/app.js`); only the runtime plumbing changes:
 
 - **Database**: Neon PostgreSQL through a Hyperdrive binding (`HYPERDRIVE`) and a per-request `pg` Client.
-  Transactions that used `pool.connect()` reuse the request's Client (`db.js`).
+  Transactions that used `pool.connect()` reuse the request's Client (`db.js`). **Hyperdrive query caching must be
+  disabled** (`caching.disabled: true` on the Hyperdrive config, via
+  `wrangler hyperdrive update <id> --caching-disabled`); otherwise admin lists can serve stale cached reads for
+  up to `max_age` seconds right after a create/update/delete.
 - **Uploads**: R2 binding `UPLOADS` (bucket `tnsf-uploads`), served at `GET /uploads/:filename`.
   Without the binding, upload endpoints respond `503` and all JSON/URL features keep working.
 - **Feeds**: Cron Triggers run science feed refresh every 30 minutes and OpenAlex journal indexing every 6 hours.
@@ -14,7 +17,7 @@ as-is from `backend/src/server.js` (copied to `src/app.js`); only the runtime pl
 
 | Name | Type | Notes |
 | --- | --- | --- |
-| `HYPERDRIVE` | Hyperdrive (`4af2074e01654284abcfbfec1047424a`) | Points to Neon `tnsf-production` |
+| `HYPERDRIVE` | Hyperdrive (`4af2074e01654284abcfbfec1047424a`) | Points to Neon `tnsf-production`; query caching disabled |
 | `UPLOADS` | R2 bucket (`tnsf-uploads`) | Commented out in `wrangler.jsonc` until R2 is activated on the account |
 | `JWT_SECRET` | Secret | Set with `wrangler secret put JWT_SECRET` |
 | `NODE_ENV`, `PUBLIC_SITE_URL`, `ADMIN_SITE_URL`, `CORS_ORIGINS`, ... | Vars | See `wrangler.jsonc` |
