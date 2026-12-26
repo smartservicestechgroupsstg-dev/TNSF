@@ -29,13 +29,23 @@ npx wrangler deploy
 npx wrangler tail
 ```
 
-Local smoke tests (read-only against any deployment; write test only against a local/disposable DB):
+Local smoke tests (read-only against any deployment; write tests only against a local/disposable DB):
 
 ```powershell
 $env:TNSF_ADMIN_EMAIL='...'; $env:TNSF_ADMIN_PASSWORD='...'
 node scripts/smoke.mjs https://tnsf-api.smartservicestechgroupsstg.workers.dev
 node scripts/smoke-write.mjs http://127.0.0.1:8789   # uses .wrangler-test.jsonc with local R2 simulation
 ```
+
+Auth token lifecycle test (email verification + password reset preview tokens, only returned when
+`NODE_ENV !== 'production'`; run against a local server started with `--var NODE_ENV:development`):
+
+```powershell
+node scripts/smoke-auth-dev.mjs http://127.0.0.1:8793
+```
+
+No outbound email provider is configured yet: production hides the preview tokens, so verification
+and reset links are not delivered until a mail provider is wired in.
 
 ## Enabling R2 uploads
 

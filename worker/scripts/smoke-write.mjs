@@ -349,6 +349,70 @@ check('create science item', scienceCreate.status === 201 && scienceCreate.json?
 const scienceList = await req('GET', '/api/science-feed?q=QA%20Science%20Update');
 check('science item searchable', scienceList.json?.items?.some(i => i.title === 'QA Science Update'), '');
 
+// --- archive overlap / duplicate-submission checks (per-request ALS DB path) ---
+const overlapTag = `z${String(ts).slice(-8)}q`;
+const overlapArticleTitle = `Overlap QA Article ${ts}`;
+const overlapPhrase = `cobalt lantern harbor nebula ${overlapTag}`;
+const overlapArticle = await req('POST', '/api/admin/articles', {
+  token: admin,
+  body: {
+    title: overlapArticleTitle, slug: `overlap-qa-article-${ts}`, category: 'Science',
+    abstract: `This published QA abstract contains ${overlapPhrase} for duplicate checking.`,
+    authors: [{ name: 'QA Author' }], keywords: ['qa'], fullText: `Body text also mentions ${overlapPhrase} once.`,
+    status: 'published',
+  },
+});
+check('overlap fixture article published', overlapArticle.status === 201 && overlapArticle.json?.article?.status === 'published', overlapArticle.text);
+const overlapArticleId = overlapArticle.json?.article?._id;
+
+const blockedPost = await req('POST', '/api/community/posts', { token: user, body: { title: 'QA Blocked Post', body: 'This QA post contains shit and must be rejected.' } });
+check('blocked word community post 422', blockedPost.status === 422 && /blocked word was found in body/i.test(blockedPost.json?.error || ''), blockedPost.text);
+
+const postOverlapArticle = await req('POST', '/api/community/posts', { token: user, body: { title: 'QA Overlap Post', body: `My community post repeats ${overlapPhrase} and should be blocked.` } });
+check('community post overlapping published article 422', postOverlapArticle.status === 422 && (postOverlapArticle.json?.error || '').includes(overlapArticleTitle), postOverlapArticle.text);
+
+const videoOverlapArticle = await req('POST', '/api/videos', { token: user, body: { title: 'QA Overlap Video', description: `Video description repeats ${overlapPhrase} and should be blocked.`, videoUrl: 'https://example.com/overlap-video.mp4', category: 'Physics' } });
+check('video overlapping published article 422', videoOverlapArticle.status === 422 && (videoOverlapArticle.json?.error || '').includes(overlapArticleTitle), videoOverlapArticle.text);
+
+const commentOverlapArticle = await req('POST', `/api/community/posts/${postId}/comments`, { token: user, body: { body: `QA comment repeats ${overlapPhrase} and should be blocked.` } });
+check('comment overlapping published article 422', commentOverlapArticle.status === 422 && (commentOverlapArticle.json?.error || '').includes(overlapArticleTitle), commentOverlapArticle.text);
+
+const journalOverlapArticle = await req('POST', '/api/articles', {
+  token: user,
+  body: { title: 'QA Overlap Manuscript', abstract: 'A manuscript abstract that repeats published wording from the archive.', fullText: `${'research '.repeat(20)}${overlapPhrase} ${'science '.repeat(20)}` },
+});
+check('journal submission overlapping published article 422 before Quetext', journalOverlapArticle.status === 422 && (journalOverlapArticle.json?.error || '').includes(overlapArticleTitle), journalOverlapArticle.text);
+
+// approved video/community-post sources for comment and short-title overlap rules
+const videoPhrase = `quartz meadow lantern orchard ${overlapTag}`;
+const sourceVideo = await req('POST', '/api/videos', { token: user, body: { title: `Overlap Source Video ${ts}`, description: `Source video description with ${videoPhrase} included.`, videoUrl: 'https://example.com/source-video.mp4', category: 'Physics' } });
+check('overlap fixture video published', sourceVideo.status === 201 && UUID_RE.test(sourceVideo.json?.video?._id || ''), sourceVideo.text);
+const sourceVideoId = sourceVideo.json?.video?._id;
+const postOverlapVideo = await req('POST', '/api/community/posts', { token: user, body: { title: 'QA Post Overlap Video', body: `My post repeats approved video wording ${videoPhrase} inside.` } });
+check('community post overlapping approved video 422', postOverlapVideo.status === 422 && (postOverlapVideo.json?.error || '').includes(`Overlap Source Video ${ts}`), postOverlapVideo.text);
+const commentOverlapVideo = await req('POST', `/api/videos/${sourceVideoId}/comments`, { token: user, body: { body: `Comment repeats ${videoPhrase} inside.` } });
+check('comment overlapping approved video 422', commentOverlapVideo.status === 422 && (commentOverlapVideo.json?.error || '').includes(`Overlap Source Video ${ts}`), commentOverlapVideo.text);
+
+const postPhrase = `ember thicket meadow lantern ${overlapTag}`;
+const sourcePost = await req('POST', '/api/community/posts', { token: user, body: { title: `Overlap Source Post ${ts}`, body: `Source post body with ${postPhrase} included for overlap checks.`, topic: 'General Science' } });
+check('overlap fixture post published', sourcePost.status === 201 && UUID_RE.test(sourcePost.json?.post?._id || ''), sourcePost.text);
+const sourcePostId = sourcePost.json?.post?._id;
+const commentOverlapPost = await req('POST', `/api/community/posts/${sourcePostId}/comments`, { token: user, body: { body: `Comment repeats approved post wording ${postPhrase} inside.` } });
+check('comment overlapping approved post 422', commentOverlapPost.status === 422 && (commentOverlapPost.json?.error || '').includes(`Overlap Source Post ${ts}`), commentOverlapPost.text);
+
+const shortTitle = `Zircon${overlapTag} Harbor`;
+const shortTitleVideo = await req('POST', '/api/videos', { token: user, body: { title: shortTitle, description: 'A short title QA video description used for overlap testing.', videoUrl: 'https://example.com/short-title.mp4', category: 'Physics' } });
+check('short-title fixture video published', shortTitleVideo.status === 201, shortTitleVideo.text);
+const shortTitleVideoId = shortTitleVideo.json?.video?._id;
+const shortTitlePost = await req('POST', '/api/community/posts', { token: user, body: { title: shortTitle, body: 'A completely different body trying to reuse a short approved title.' } });
+check('short full title reuse (under 5 words) rejected 422', shortTitlePost.status === 422 && (shortTitlePost.json?.error || '').includes(shortTitle), shortTitlePost.text);
+
+// cleanup fixtures (article delete, moderation rejected hides the rest)
+const overlapDelete = overlapArticleId ? await req('DELETE', `/api/admin/articles/${overlapArticleId}`, { token: admin }) : { status: 0, text: 'missing id' };
+check('cleanup overlap fixture article 204', overlapDelete.status === 204, overlapDelete.text);
+for (const vid of [sourceVideoId, shortTitleVideoId]) if (vid) await req('PATCH', `/api/admin/videos/${vid}/moderate`, { token: admin, body: { moderationStatus: 'rejected' } });
+if (sourcePostId) await req('PATCH', `/api/admin/community/posts/${sourcePostId}/moderate`, { token: admin, body: { moderationStatus: 'rejected' } });
+
 // --- screening + rate limiters ---
 const screenForbidden = await req('POST', '/api/screening/check', { token: user, body: { text: 'short text' } });
 check('student blocked from screening 403', screenForbidden.status === 403, screenForbidden.text);
