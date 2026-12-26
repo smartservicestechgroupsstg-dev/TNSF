@@ -1572,7 +1572,7 @@ function App() {
                     <p className="muted">By {post.authorName} · {formatDate(post.createdAt)}</p>
                     <div className="row-actions">
                       <button type="button" className="chip-btn" onClick={() => likePost(post._id)}>
-                        <Heart size={13} /> Like ({post.likes?.length || 0})
+                        <Heart size={13} /> Like ({post.likesCount || 0})
                       </button>
                       <button type="button" className="chip-btn" onClick={() => sharePost(post)}>
                         <Share2 size={13} /> Share ({post.sharesCount || 0})
