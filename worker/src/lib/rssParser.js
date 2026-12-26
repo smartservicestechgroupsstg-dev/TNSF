@@ -161,7 +161,6 @@ export async function fetchWithTimeout(url, {
       controller.abort();
       reject(new Error('Request timed out'));
     }, Math.max(1, Number(timeoutMs) || 8000));
-    timer.unref?.();
   });
   try {
     const request = Promise.resolve().then(() => fetcher(url, {
