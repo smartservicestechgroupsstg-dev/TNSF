@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tnsf-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "9c19b07f1ea1d2c9d75ba57940114c8b",
+  "observability": {
+    "enabled": true
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "4af2074e01654284abcfbfec1047424a"
+    }
+  ],
+  // R2 is not enabled on the Cloudflare account yet (activation needs a payment method).
+  // Once enabled and `wrangler r2 bucket create tnsf-uploads` succeeds, uncomment:
+  // "r2_buckets": [
+  //   { "binding": "UPLOADS", "bucket_name": "tnsf-uploads" }
+  // ],
+  "vars": {
+    "NODE_ENV": "production",
+    "JWT_EXPIRES_IN": "8h",
+    "PUBLIC_SITE_URL": "https://tnsf.pages.dev",
+    "ADMIN_SITE_URL": "https://tnsf.pages.dev",
+    "CORS_ORIGINS": "https://tnsf.pages.dev",
+    "LIVE_FEEDS_ENABLED": "true",
+    "OPENALEX_ENABLED": "true",
+    "OPENALEX_MAILTO": "admin@tnsf.org",
+    "OPENALEX_PAGES": "2",
+    "SCIENCE_FEED_REFRESH_MINUTES": "30",
+    "OPENALEX_REFRESH_MINUTES": "360"
+  },
+  "triggers": {
+    "crons": ["*/30 * * * *", "0 */6 * * *"]
+  }
+}
