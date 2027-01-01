@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import './style.css';
 import { ACADEMY_PATH, isAnuAcademy } from '../academy.js';
+import Bookshop from '../shop/Bookshop.jsx';
 import AcademyPage from './AcademyPage.jsx';
 import JournalSubmission from './JournalSubmission.jsx';
 import Pagination, { usePagination } from '../components/Pagination.jsx';
@@ -64,6 +65,7 @@ const VIEW_PATHS = {
   science: '/science',
   opportunities: '/jobs-exams',
   academy: ACADEMY_PATH,
+  shop: '/shop',
   press: '/press-releases',
   journals: '/journals',
   community: '/community',
@@ -213,6 +215,7 @@ function App() {
   const [articleQuery, setArticleQuery] = useState('');
   const [selectedArticleSlug, setSelectedArticleSlug] = useState(getArticleSlugFromUrl);
   const [dataError, setDataError] = useState('');
+  const fromShop = new URLSearchParams(window.location.search).get('from') === 'shop';
   const [detailStatus, setDetailStatus] = useState('Loading article…');
   const [articleDetail, setArticleDetail] = useState(null);
 
@@ -506,14 +509,15 @@ function App() {
     if (!selectedArticleSlug) return;
     const controller = new AbortController();
     setDetailStatus('Loading article…');
-    fetch(`${API}/articles/${encodeURIComponent(selectedArticleSlug)}`, { signal: controller.signal })
+    const articleUrl = fromShop ? '/api/store/article?slug=' + encodeURIComponent(selectedArticleSlug) : `${API}/articles/${encodeURIComponent(selectedArticleSlug)}`;
+    fetch(articleUrl, { signal: controller.signal })
       .then(async res => {
         if (!res.ok) throw new Error(res.status === 404 ? 'This article could not be found.' : 'Could not load the article. Please try again.');
         const data = await res.json();
         if (!controller.signal.aborted) setArticleDetail(data.article);
       }).catch(err => { if (!controller.signal.aborted) setDetailStatus(err.message); });
     return () => controller.abort();
-  }, [selectedArticleSlug]);
+  }, [selectedArticleSlug, fromShop]);
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
@@ -693,6 +697,12 @@ function App() {
   function navigateView(view) {
     const nextView = Object.prototype.hasOwnProperty.call(VIEW_PATHS, view) ? view : 'all';
     const target = VIEW_PATHS[nextView];
+    if (activeView === 'shop' && nextView === 'shop') {
+      setMenuOpen(false);
+      if (window.location.search || window.location.hash) window.location.assign('/shop');
+      else window.scrollTo({ top: 0, left: 0 });
+      return;
+    }
     const current = `${window.location.pathname}${window.location.hash}`;
     setActiveView(nextView);
     setMenuOpen(false);
@@ -882,11 +892,12 @@ function App() {
               type="button"
               className="btn ghost"
               onClick={() => {
+                if (fromShop) return window.location.assign('/shop#articles');
                 setSelectedArticleSlug(null);
                 navigateView('all');
               }}
             >
-              <ChevronLeft size={16} /> Back to TNSF Platform
+              <ChevronLeft size={16} /> Back to {fromShop ? 'free articles' : 'TNSF Platform'}
             </button>
           </div>
           <div className="tricolor" aria-hidden="true" />
@@ -906,7 +917,7 @@ function App() {
               </p>
               <h3>Abstract</h3>
               <p>{articleDetail.abstract}</p>
-              {articleDetail.memberPublication && (articleDetail.manuscriptUrl || articleDetail.fullText) && <>
+              {(articleDetail.memberPublication || fromShop) && (articleDetail.manuscriptUrl || articleDetail.fullText) && <>
                 <h3>Manuscript</h3>
                 {articleDetail.manuscriptUrl ? (
                   <p><a className="btn primary" href={articleDetail.manuscriptUrl} target="_blank" rel="noopener noreferrer">
@@ -939,6 +950,7 @@ function App() {
     ['academy', 'Academy'],
     ['press', 'Press Releases'],
     ['journals', 'Journals'],
+    ['shop', 'Bookshop'],
     ['community', 'Community'],
     ['live', 'TNSF Live'],
     ['learn', 'Learn & Quiz'],
@@ -1074,12 +1086,12 @@ function App() {
       )}
 
       <main id="main-content">
-        {initialLoading && (
+        {initialLoading && activeView !== 'shop' && (
           <div className="page-loading" role="status">
             <span className="loading-spinner" aria-hidden="true" /> Loading latest platform content…
           </div>
         )}
-        {dataError && <div className="banner-notice" role="alert">{dataError} <button type="button" className="chip-btn" onClick={() => loadAllData(articleQuery)}>Retry</button></div>}
+        {dataError && activeView !== 'shop' && <div className="banner-notice" role="alert">{dataError} <button type="button" className="chip-btn" onClick={() => loadAllData(articleQuery)}>Retry</button></div>}
         {/* HERO & TNSF CORE CLONE SECTIONS */}
         {(activeView === 'all' || activeView === 'science') && (
           <section className="hero">
@@ -1091,6 +1103,7 @@ function App() {
               </p>
               <div className="actions">
                 <a className="btn primary" href="#publications" onClick={handleExplorePublications}>Explore Publications <ArrowUpRight size={16} /></a>
+                <a className="btn secondary" href="/shop"><BookOpen size={16} /> Bookshop</a>
                 <button type="button" className="btn ghost" onClick={() => navigateView('science')}>Science Dashboard &amp; Feed</button>
                 <a className="btn secondary" href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">
                   tnsf.co.in <ExternalLink size={15} />
@@ -1460,7 +1473,13 @@ function App() {
           </section>
         )}
 
-        {/* PHASE 6: JOBS & GOVERNMENT EXAMS */}
+        {activeView === 'shop' && (
+          <Bookshop token={token} user={currentUser} articles={articles} signIn={() => {
+            openMemberLogin();
+            setAuthStatus({ error: '', info: 'Sign in, then open your cart to continue.', previewToken: '' });
+          }} />
+        )}
+
         {activeView === 'academy' && (
           <AcademyPage
             profile={academyProfiles.find((p) => p.status === 'published' && isAnuAcademy(p))}
@@ -2106,8 +2125,8 @@ function App() {
                 <p className="eyebrow">MAGAZINES, SUBSCRIPTIONS &amp; ACTIVITIES</p>
                 <h2>Periodicals &amp; Statewide Programs</h2>
               </div>
-              <a className="btn ghost" href={OFFICIAL_TNSF.subscriptionsUrl} target="_blank" rel="noopener noreferrer">
-                Subscriptions Page <ExternalLink size={15} />
+              <a className="btn ghost" href="/shop#magazines">
+                Print subscriptions <ArrowUpRight size={15} />
               </a>
             </div>
             <div className="grid-3">
@@ -2335,7 +2354,7 @@ function App() {
         )}
 
         {/* ROLE DIRECTORY & CONTACT */}
-        {activeView !== 'academy' && <section id="contact" className="section section-alt">
+        {activeView !== 'academy' && activeView !== 'shop' && <section id="contact" className="section section-alt">
           <div className="grid-2">
             <div className="card">
               <span className="tag"><Users size={12} /> SIX-ROLE ACCESS MODEL</span>
@@ -2376,6 +2395,7 @@ function App() {
           </div>
           <div>
             <h3>Official Reference Links</h3>
+            <a href="/shop">TNSF Coimbatore Bookshop</a>
             <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">TNSF Official Website</a>
             <a href={OFFICIAL_TNSF.subscriptionsUrl} target="_blank" rel="noopener noreferrer">Magazines &amp; Subscriptions</a>
             <a href={OFFICIAL_TNSF.publicationsUrl} target="_blank" rel="noopener noreferrer">Publications</a>
