@@ -40,6 +40,8 @@ import {
   X,
 } from 'lucide-react';
 import './style.css';
+import { ACADEMY_PATH, isAnuAcademy } from '../academy.js';
+import AcademyPage from './AcademyPage.jsx';
 import JournalSubmission from './JournalSubmission.jsx';
 import Pagination, { usePagination } from '../components/Pagination.jsx';
 import {
@@ -61,6 +63,7 @@ const VIEW_PATHS = {
   projects: '/projects',
   science: '/science',
   opportunities: '/jobs-exams',
+  academy: ACADEMY_PATH,
   press: '/press-releases',
   journals: '/journals',
   community: '/community',
@@ -183,7 +186,7 @@ function ContestEntries({ contestId, entries, canVote, onVote }) {
 
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeView, setActiveView] = useState(getViewFromUrl); // 'all' | 'science' | 'opportunities' | 'journals' | 'community' | 'live' | 'learn' | 'videos' | 'contests'
+  const [activeView, setActiveView] = useState(getViewFromUrl);
   const [token, setToken] = useState(localStorage.getItem('tnsf_member_token') || '');
   const [currentUser, setCurrentUser] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -933,6 +936,7 @@ function App() {
     ['projects', 'Projects'],
     ['science', 'Science & Feed'],
     ['opportunities', 'Jobs & Exams'],
+    ['academy', 'Academy'],
     ['press', 'Press Releases'],
     ['journals', 'Journals'],
     ['community', 'Community'],
@@ -1016,6 +1020,7 @@ function App() {
                 key={key}
                 type="button"
                 className={activeView === key ? 'active' : ''}
+                aria-current={activeView === key ? 'page' : undefined}
                 onClick={() => navigateView(key)}
               >
                 {label}
@@ -1456,6 +1461,13 @@ function App() {
         )}
 
         {/* PHASE 6: JOBS & GOVERNMENT EXAMS */}
+        {activeView === 'academy' && (
+          <AcademyPage
+            profile={academyProfiles.find((p) => p.status === 'published' && isAnuAcademy(p))}
+            onOpportunities={() => navigateView('opportunities')}
+          />
+        )}
+
         {activeView === 'opportunities' && (
           <section className="section" id="opportunities">
             <div className="section-head">
@@ -1480,7 +1492,9 @@ function App() {
                   {pagedAcademy.pageItems.map((academy) => (
                     <div className="card academy-card" key={academy._id}>
                     <span className="tag"><GraduationCap size={12} /> GOVERNMENT EXAMS &amp; JOBS</span>
-                    <h3>{academy.name}</h3>
+                    <h3>{isAnuAcademy(academy)
+                      ? <a href={ACADEMY_PATH}>{academy.name} <ArrowUpRight size={16} /></a>
+                      : academy.name}</h3>
                     {academy.tagline && <p className="academy-tagline">{academy.tagline}</p>}
                     <p>{academy.description}</p>
                     <div className="grid-2 academy-lists">
@@ -2321,7 +2335,7 @@ function App() {
         )}
 
         {/* ROLE DIRECTORY & CONTACT */}
-        <section id="contact" className="section section-alt">
+        {activeView !== 'academy' && <section id="contact" className="section section-alt">
           <div className="grid-2">
             <div className="card">
               <span className="tag"><Users size={12} /> SIX-ROLE ACCESS MODEL</span>
@@ -2350,7 +2364,7 @@ function App() {
               </div>
             </div>
           </div>
-        </section>
+        </section>}
       </main>
 
       <footer>

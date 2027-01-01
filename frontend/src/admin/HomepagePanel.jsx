@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import Pagination, { usePagination } from '../components/Pagination.jsx';
+import { ACADEMY_NAME, ACADEMY_PATH, isAnuAcademy } from '../academy.js';
 
 const emptyTimeline = { year: '', title: '', description: '', sortOrder: 0, status: 'published' };
 const emptyMember = {
@@ -8,7 +9,7 @@ const emptyMember = {
   email: '', profileUrl: '', sortOrder: 0, status: 'published',
 };
 const emptyAcademy = {
-  name: 'Dr. Anu Keerthana Academy', tagline: '', description: '', exams: '', highlights: '',
+  name: ACADEMY_NAME, tagline: '', description: '', exams: '', highlights: '',
   location: '', phone: '', email: '', websiteUrl: '', imageUrl: '', status: 'published',
 };
 const emptyTicker = { text: '', linkUrl: '', category: 'Headline', active: true, sortOrder: 0 };
@@ -52,7 +53,7 @@ export default function HomepagePanel({ api, onChanged, canDelete }) {
       setMembers(mem.items || []);
       const profiles = ac.items || [];
       setAcademyProfiles(profiles);
-      if (selectFirst && profiles.length) applyAcademy(profiles[0]);
+      if (selectFirst && profiles.length) applyAcademy(profiles.find(isAnuAcademy) || profiles[0]);
       setTicker(tick.items || []);
     } catch (err) {
       setError(err.message);
@@ -136,9 +137,10 @@ export default function HomepagePanel({ api, onChanged, canDelete }) {
       {error && <p className="alert" role="alert">{error}</p>}
 
       <div className="panel">
-        <h3>Dr. Anu Keerthana Academy — Government Exams &amp; Jobs Page</h3>
-        <p>This profile appears on the public Jobs &amp; Exams page. Update verified details below.</p>
-        {academyProfiles.length > 1 && (
+        <h3>Academy profiles</h3>
+        <p>Published profiles appear on Jobs &amp; Exams. Publish a profile named <strong>{ACADEMY_NAME}</strong> to
+          also show its details on the <a href={ACADEMY_PATH} target="_blank" rel="noopener noreferrer">Academy page</a>.</p>
+        {academyProfiles.length > 0 && (
           <div className="row-actions" style={{ marginBottom: 12 }}>
             {academyProfiles.map((profile) => (
               <button key={profile._id} type="button" className={academyId === profile._id ? 'btn primary' : 'btn secondary'} onClick={() => applyAcademy(profile)}>
