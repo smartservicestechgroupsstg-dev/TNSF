@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Atom, BookOpen, Check, FileText, Globe2, Leaf, Microscope, Newspaper, Orbit, Plus, Rocket, Search, ShoppingBag } from 'lucide-react';
 import { readings } from './readings.js';
+import { displayPlan } from './pricing.js';
+import UpiOptions from './UpiOptions.jsx';
 import Cart from './Cart.jsx';
 import { products, money, term, maxQty, preview } from './catalogue.js';
 import { storeRequest } from './api.js';
@@ -38,6 +40,8 @@ export default function Bookshop({ token, user, signIn, articles }) {
   const [read, setRead] = useState(() => new URLSearchParams(location.search).get('read'));
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState('');
+  const [budget, setBudget] = useState('');
+  const [preference, setPreference] = useState('all');
   const [sort, setSort] = useState('');
   const [cart, setCart] = useState(savedCart);
   const [panel, setPanel] = useState('');
@@ -49,7 +53,7 @@ export default function Bookshop({ token, user, signIn, articles }) {
   useEffect(() => {
     const title = document.title;
     document.title = 'Science Bookshop | TNSF Coimbatore';
-    const sync = () => { setRead(new URLSearchParams(location.search).get('read')); setSection(sectionFromUrl()); setQuery(''); setLanguage(''); setSort(''); };
+    const sync = () => { setRead(new URLSearchParams(location.search).get('read')); setSection(sectionFromUrl()); setQuery(''); setLanguage(''); setSort(''); setBudget(''); };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
     storeRequest('catalogue').then(setConfig).catch(() => setUnavailable(true));
@@ -66,14 +70,14 @@ export default function Bookshop({ token, user, signIn, articles }) {
   const free = section === 'articles';
   const magazines = section === 'magazines';
   const enabled = config.mode === 'live' || (config.mode === 'test' && ['admin', 'super_admin'].includes(user?.role));
-  const catalogue = products.map((product, index) => {
-    const plan = config.prices[product.id];
-    return { ...product, index, approved: !!plan, price: plan?.price ?? product.reference, months: plan?.months, qty: cart[product.id] || 0 };
-  });
+  const catalogue = products.map((product, index) => ({
+    ...product, index, ...displayPlan(product, config), qty: cart[product.id] || 0,
+  }));
   const lines = catalogue.filter(p => p.qty);
   const count = lines.reduce((sum, p) => sum + p.qty, 0);
   const matches = value => value.toLowerCase().includes(query.trim().toLowerCase());
   const list = catalogue.filter(p => !!p.subscription === magazines && (!language || p.language === language) &&
+    (!budget || (p.price != null && p.price <= Number(budget))) &&
     matches([p.title, p.alias, p.audience].join(' ')));
   if (sort === 'price') list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
   if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
@@ -124,18 +128,25 @@ export default function Bookshop({ token, user, signIn, articles }) {
         </label>
         {!free && <>
           <select aria-label="Language" value={language} onChange={e => setLanguage(e.target.value)}>
-            <option value="">All languages</option><option>Tamil</option><option>English</option>
+            <option value="">Language</option><option>Tamil</option><option>English</option>
+          </select>
+          <select aria-label="Maximum price" value={budget} onChange={e => setBudget(e.target.value)}>
+            <option value="">All prices</option>
+            {[50, 100, 150, 200].map(limit => <option value={limit} key={limit}>Up to {money(limit)}</option>)}
           </select>
           <select aria-label="Sort titles" value={sort} onChange={e => setSort(e.target.value)}>
             <option value="">Featured</option><option value="title">Title A–Z</option><option value="price">Lowest price</option>
           </select>
         </>}
       </div>
-      {!free && <div className="shop-info">
-        {!enabled && <><b>Preview</b> {unavailable ? 'Ordering is temporarily unavailable.' : 'Checkout is closed until local rates and delivery are approved.'} </>}
-        {config.mode === 'test' && enabled && <b>Test payments only. </b>}
-        {magazines ? 'One payment per term. No automatic renewal.' :
-          <>Reference prices come from the <a href="https://tnsf.co.in/publications/" target="_blank" rel="noopener noreferrer">state catalogue</a>.</>}
+      {!free && <div className="shop-extras">
+        <div className="shop-info">
+          {!enabled && <><b>Preview</b> {unavailable ? 'Ordering is temporarily unavailable.' : 'Checkout is closed.'} </>}
+          {config.mode === 'test' && enabled && <b>Test payments only. </b>}
+          {config.mode === 'preview' && 'Suggested prices exclude delivery and need TNSF approval. '}
+          {magazines && 'One payment per term. No automatic renewal.'}
+        </div>
+        <UpiOptions preference={preference} choose={setPreference} preview={!enabled} compact />
       </div>}
       {saveError && <p role="alert">This browser cannot save your cart between visits.</p>}
       <div className="shop-sr" role="status">{announcement}</div>
@@ -151,20 +162,24 @@ export default function Bookshop({ token, user, signIn, articles }) {
             <h3 lang={item.alias ? 'ta' : 'en'}>{item.title}</h3>
             <p>{item.alias || item.audience}</p>
             <div className="shop-buy">
-              <div>{item.price ? <><b>{money(item.price)}</b>{!item.approved && <small>Reference</small>}</> : <small>Price pending</small>}</div>
-              <button type="button" aria-label={(item.qty ? 'View cart for ' : 'Add to cart ') + item.title}
+              <div>{item.price ? <>
+                <b>{money(item.price)}</b>
+                {item.suggested && <small>Suggested{item.subscription && ' per year'}</small>}
+              </> : <small>Unavailable</small>}</div>
+              {(item.price || item.qty > 0) && <button type="button" aria-label={(item.qty ? 'View cart for ' : 'Add to cart ') + item.title}
                 onClick={() => item.qty ? setPanel('cart') : change(item, 1)}>
                 {item.qty ? <><Check size={16} /> In cart ({item.qty})</> : <><Plus size={16} />{magazines && item.approved && enabled ? 'Subscribe' : 'Add to cart'}</>}
-              </button>
+              </button>}
             </div>
           </div>
         </article>)}</div>}
       {(free ? !stories.length : !list.length) && <p role="status">
-        No results. <button className="shop-plain" onClick={() => { setQuery(''); setLanguage(''); }}>Clear filters</button>
+        No results. <button className="shop-plain" onClick={() => { setQuery(''); setLanguage(''); setBudget(''); }}>Clear filters</button>
       </p>}
-      {!free && <p className="shop-info">Some covers are illustrations. {count > 0 && <button className="shop-plain" onClick={() => setPanel('cart')}>View cart ({count})</button>}</p>}
+      {!free && <p className="shop-info">Some covers are illustrations. {!magazines && <a href="https://tnsf.co.in/publications/" target="_blank" rel="noopener noreferrer">State catalogue</a>} {count > 0 && <button className="shop-plain" onClick={() => setPanel('cart')}>View cart ({count})</button>}</p>}
     </div>
     {panel && <Cart initial={panel} close={() => setPanel('')} lines={lines} change={change} clear={() => setCart({})}
+      preference={preference} choose={setPreference}
       token={token} user={user} signIn={signIn} config={config} enabled={enabled} />}
   </section>;
 }

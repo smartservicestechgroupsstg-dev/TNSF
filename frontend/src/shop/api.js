@@ -1,3 +1,5 @@
+import { upiInstrument } from './upi.js';
+
 export async function storeRequest(path, token, body, method = body ? 'POST' : 'GET') {
   const response = await fetch('/api/store/' + path, {
     method, redirect: 'error', cache: 'no-store',
@@ -23,14 +25,14 @@ export function loadCheckout() {
   });
 }
 
-export function pay(order, delivery) {
+export function pay(order, delivery, preference = 'all') {
   return new Promise(resolve => {
     const gateway = new window.Razorpay({
       key: order.key, order_id: order.orderId, amount: order.paise, currency: 'INR',
       name: 'TNSF Coimbatore', description: 'Print publications',
       prefill: { name: delivery.name, contact: '+91' + delivery.phone },
       config: { display: {
-        blocks: { upi: { name: 'Pay via UPI', instruments: [{ method: 'upi' }] } },
+        blocks: { upi: { name: 'Pay via UPI', instruments: [upiInstrument(preference)] } },
         sequence: ['block.upi'], preferences: { show_default_blocks: false },
       } },
       theme: { color: '#0b3c5d' },
