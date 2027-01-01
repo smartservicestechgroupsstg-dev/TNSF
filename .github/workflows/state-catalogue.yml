@@ -1,0 +1,53 @@
+name: Refresh TNSF publications
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/state-catalogue.yml'
+      - 'frontend/store/state-source.js'
+      - 'frontend/scripts/sync-catalogue.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node frontend/scripts/sync-catalogue.mjs
+      - run: node --test frontend/test/*.test.js
+
+  refresh:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: tnsf-publication-sync
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node frontend/scripts/sync-catalogue.mjs
+      - run: node --test frontend/test/*.test.js
+      - name: Publish only the validated JSON if it changed
+        run: |
+          git add -- frontend/src/shop/state-catalogue.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh public TNSF books, magazines and subscriptions" -- frontend/src/shop/state-catalogue.json
+          git push origin HEAD:main
