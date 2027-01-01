@@ -36,7 +36,7 @@ Run from `frontend` with Node 24. The tests use an in-memory SQLite database and
 
 ```sh
 npm ci
-node --test test/store.test.js
+node --test test/store.test.js test/bookshop.test.js
 npm run build
 npx wrangler pages functions build --outfile=../bookshop-worker.js
 npx wrangler pages dev dist
@@ -47,3 +47,12 @@ Vite alone serves the preview UI without running the Pages Functions. The produc
 - [Razorpay web checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps/)
 - [Razorpay webhook validation](https://razorpay.com/docs/webhooks/validate-test/)
 - [Cloudflare Pages bindings](https://developers.cloudflare.com/pages/functions/bindings/)
+
+## Suggested prices and UPI choices
+
+The preview calculates a book price at roughly 80% of its state reference, rounded to ₹5. Magazine suggestions are independent 12-month proposals. They exclude delivery. Check print availability, costs and any subsidy needed before approving a price. Only admin-entered rates in D1 can be billed. The admin form keeps the suggestions separate from the approved price fields.
+
+Readers can select a preferred UPI app, all supported apps, or QR. The default leaves app discovery to Razorpay. An app preference requests the corresponding mobile web shortcode with QR still enabled. Actual availability depends on the browser, device and merchant settings. Select **All UPI apps** to clear a preference. The preview never opens checkout.
+
+- [Razorpay mobile web apps](https://razorpay.com/docs/payments/payment-methods/upi/supported-apps/)
+- [Checkout payment instruments](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/configure-payment-methods/understand-configuration/)

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { products, money } from '../shop/catalogue.js';
 import { storeRequest } from '../shop/api.js';
+import { suggestedPlan } from '../shop/pricing.js';
 import Orders from '../shop/Orders.jsx';
 
 export default function BookshopAdmin({ token }) {
@@ -48,13 +49,18 @@ export default function BookshopAdmin({ token }) {
         </label>
         <div style={{ overflowX: 'auto' }}>
           <table>
-            <thead><tr><th>Approved for sale</th><th>State reference</th><th>Local price (₹)</th><th>Months</th></tr></thead>
-            <tbody>{products.map(({ id, title, reference, subscription }) => <tr key={id}>
-              <td><label><input style={{ width: 'auto' }} type="checkbox" name={'approved-' + id} defaultChecked={!!config.prices[id]} /> {title}</label></td>
-              <td>{reference ? money(reference) : '—'}</td>
-              <td><input style={{ minWidth: 90 }} aria-label={'Price for ' + title} type="number" min="1" max="100000" name={'price-' + id} defaultValue={config.prices[id]?.price ?? ''} /></td>
-              <td>{subscription ? <input style={{ minWidth: 80 }} aria-label={'Months for ' + title} type="number" min="1" max="120" name={'term-' + id} defaultValue={config.prices[id]?.months ?? ''} /> : '—'}</td>
-            </tr>)}</tbody>
+            <thead><tr><th>Approved for sale</th><th>State reference</th><th>Suggested (₹)</th><th>Local price (₹)</th><th>Months</th></tr></thead>
+            <tbody>{products.map(product => {
+              const { id, title, reference, subscription } = product;
+              const plan = suggestedPlan(product);
+              return <tr key={id}>
+                <td><label><input style={{ width: 'auto' }} type="checkbox" name={'approved-' + id} defaultChecked={!!config.prices[id]} /> {title}</label></td>
+                <td>{reference ? money(reference) : '—'}</td>
+                <td>{plan ? money(plan.price) + (plan.months ? ' / year' : '') : '—'}</td>
+                <td><input style={{ minWidth: 90 }} aria-label={'Price for ' + title} type="number" min="1" max="100000" name={'price-' + id} defaultValue={config.prices[id]?.price ?? ''} /></td>
+                <td>{subscription ? <input style={{ minWidth: 80 }} aria-label={'Months for ' + title} type="number" min="1" max="120" name={'term-' + id} defaultValue={config.prices[id]?.months ?? ''} /> : '—'}</td>
+              </tr>;
+            })}</tbody>
           </table>
         </div>
         <button className="btn primary">Save approved listings</button>
