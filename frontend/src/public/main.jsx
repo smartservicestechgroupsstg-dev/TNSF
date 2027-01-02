@@ -234,19 +234,17 @@ function MemberGroup({ title, items, t }) {
   );
 }
 
-function ContestEntries({ contestId, entries, canVote, onVote }) {
+function ContestEntries({ contestId, entries }) {
   const pager = usePagination(entries, 5, `${contestId}|${entries.length}`);
   if (!entries.length) return <p className="muted">No contest video entries yet.</p>;
   return (
     <>
       {pager.pageItems.map((entry, idx) => (
         <div key={entry._id} className="card-foot">
-          <span>#{pager.startIndex + idx} {entry.title} ({entry.creatorName}) — <strong>{entry.votesCount || 0} votes</strong></span>
-          {canVote && (
-            <button type="button" className="chip-btn" onClick={() => onVote(contestId, entry._id)}>
-              Vote
-            </button>
-          )}
+          <span>
+            #{pager.startIndex + idx} {entry.title} ({entry.creatorName}) —{' '}
+            <strong><Heart size={12} /> {entry.likesCount || 0} likes · <Share2 size={12} /> {entry.sharesCount || 0} shares</strong>
+          </span>
         </div>
       ))}
       <Pagination {...pager} label="Contest entries pagination" />
@@ -314,10 +312,10 @@ function App() {
   const [videoCategory, setVideoCategory] = useState('All');
   const [videoUpload, setVideoUpload] = useState({ title: '', description: '', category: 'Physics', videoUrl: '', contestId: '' });
   const [videoFeedback, setVideoFeedback] = useState('');
+  const [videoRanking, setVideoRanking] = useState([]);
 
   const [contests, setContests] = useState([]);
   const [contestSubmissions, setContestSubmissions] = useState([]);
-  const [contestMsg, setContestMsg] = useState('');
 
   const [posts, setPosts] = useState([]);
   const [postTopic, setPostTopic] = useState('All');
@@ -434,6 +432,7 @@ function App() {
       if (vidRes.ok) {
         const d = await safeJson(vidRes);
         setVideos(Array.isArray(d.items) ? d.items : []);
+        setVideoRanking(Array.isArray(d.ranking) ? d.ranking : []);
       }
       if (conRes.ok) {
         const d = await safeJson(conRes);
@@ -1092,21 +1091,6 @@ function App() {
       await loadAllData(articleQuery);
     } catch (err) {
       setVideoFeedback({ ok: false, text: err.message });
-    }
-  }
-
-  async function voteContestSubmission(contestId, submissionId) {
-    setContestMsg('');
-    const res = await memberRequest(`${API}/contests/${contestId}/vote`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ submissionId }),
-    });
-    const data = await safeJson(res);
-    if (!res.ok) setContestMsg(data.error || 'Could not record vote');
-    else {
-      setContestMsg('Vote recorded.');
-      await loadAllData(articleQuery);
     }
   }
 
@@ -2177,6 +2161,37 @@ function App() {
             </div>
 
             {activeView === 'videos' && (<>
+            {videoRanking.length > 0 && (
+              <div className="ranking-board" id="video-ranking">
+                <div className="ranking-head">
+                  <div>
+                    <p className="eyebrow">TOP RANKING</p>
+                    <h3>Most Liked &amp; Shared Short Videos</h3>
+                  </div>
+                  <span className="ranking-legend">Ranked by total likes + shares</span>
+                </div>
+                <ol className="ranking-list">
+                  {videoRanking.map((v, idx) => {
+                    const score = (v.likesCount || 0) + (v.sharesCount || 0);
+                    return (
+                      <li className={`ranking-row${idx < 3 ? ` rank-${idx + 1}` : ''}`} key={v._id}>
+                        <span className="ranking-pos" aria-label={`Rank ${idx + 1}`}>{idx + 1}</span>
+                        <div className="ranking-info">
+                          <strong>{v.title}</strong>
+                          <span className="ranking-meta">{v.creatorName} · {v.category}</span>
+                        </div>
+                        <div className="ranking-stats">
+                          <span className="ranking-stat" title="Likes"><Heart size={13} /> {v.likesCount || 0} <span className="ranking-stat-label">likes</span></span>
+                          <span className="ranking-stat" title="Shares"><Share2 size={13} /> {v.sharesCount || 0} <span className="ranking-stat-label">shares</span></span>
+                          <span className="ranking-score" title="Total likes + shares">{score} pts</span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
+
             {currentUser ? (<form className="form-card" id="video-submit-form" onSubmit={submitShortVideo}>
               <h3>Submit an Educational Short Video (YouTube Link)</h3>
               <div className="form-grid">
@@ -2296,14 +2311,14 @@ function App() {
                 <button type="button" className="chip-btn" onClick={() => navigateView('videos')}>Go to Short Videos <ArrowUpRight size={12} /></button>
               </p>
               <h3>Educational Video Contests &amp; Leaderboard</h3>
-              {contestMsg && <p className="ok-msg">{contestMsg}</p>}
               <div className="grid-2">
                 {initialLoading ? (
                   <LoadingNotice label="Loading contests…" />
                 ) : pagedContests.pageItems.map((c) => {
                   const entries = contestSubmissions
                     .filter((s) => String(s.contestId) === String(c._id))
-                    .sort((a, b) => (b.votesCount || 0) - (a.votesCount || 0));
+                    .sort((a, b) => ((b.likesCount || 0) + (b.sharesCount || 0)) - ((a.likesCount || 0) + (a.sharesCount || 0))
+                      || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
                   return (
                     <div className="card" key={c._id}>
                       <span className="tag"><Award size={12} /> {c.status.toUpperCase()} · Deadline {formatDate(c.deadline)}</span>
@@ -2314,12 +2329,10 @@ function App() {
                         <p className="ok-msg">Winner announced: {c.winnerSubmissionId.title || 'Selected Entry'}</p>
                       ) : null}
                       <div>
-                        <strong>Leaderboard &amp; Voting:</strong>
+                        <strong>Leaderboard:</strong>
                         <ContestEntries
                           contestId={c._id}
                           entries={entries}
-                          canVote={c.status === 'open'}
-                          onVote={voteContestSubmission}
                         />
                       </div>
                     </div>

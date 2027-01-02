@@ -286,6 +286,49 @@ textarea { min-height: 80px; resize: vertical; }
 .comments-modal-body .post-comment-meta { font-size: 13.5px; }
 .comments-modal-body .post-comment p { font-size: 15px; line-height: 1.5; }
 .comments-empty { margin: 8px 0; }
+
+/* Short video top ranking board */
+.ranking-board {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--saffron);
+  border-radius: 5px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+.ranking-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ranking-head .eyebrow { margin: 0 0 2px; }
+.ranking-head h3 { margin: 0; color: var(--navy); }
+.ranking-legend { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ranking-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ranking-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg);
+}
+.ranking-pos {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 14px; background: var(--white); border: 1px solid var(--border); color: var(--navy);
+}
+.ranking-row.rank-1 .ranking-pos { background: #f5b301; border-color: #d99a00; color: #3b2a00; }
+.ranking-row.rank-2 .ranking-pos { background: #cbd5e1; border-color: #94a3b8; color: #1f2933; }
+.ranking-row.rank-3 .ranking-pos { background: #d98b4a; border-color: #b06a30; color: #fff; }
+.ranking-row.rank-1 { border-color: #e6b84d; background: #fffaf0; }
+.ranking-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ranking-info strong { color: var(--navy); font-size: 15px; }
+.ranking-meta { font-size: 12px; color: var(--muted); }
+.ranking-stats { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.ranking-stat { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.ranking-score { background: var(--navy); color: #fff; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+@media (max-width: 720px) {
+  .ranking-board { padding: 14px; }
+  .ranking-row { flex-wrap: wrap; row-gap: 6px; }
+  .ranking-stats { width: 100%; justify-content: flex-start; padding-left: 42px; }
+  .ranking-stat-label { display: none; }
+}
 @media (max-width: 720px) {
   .comments-modal-backdrop { padding: 10px; }
   .modal-card.comments-modal { width: 100%; height: min(88vh, 780px); max-height: calc(100vh - 20px); }

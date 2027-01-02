@@ -791,18 +791,27 @@ app.get('/api/videos', async (req, res, next) => {
     const values = [];
     const where = ["v.moderation_status = 'approved'"];
     if (req.query.category && req.query.category !== 'All') { values.push(String(req.query.category).slice(0, 100)); where.push("v.category = $" + values.length); }
-    const result = await query(`
-      SELECT v.id AS "_id", v.title, v.description, v.category, v.creator_id AS "creatorId",
-             v.creator_name AS "creatorName", v.creator_role AS "creatorRole", v.video_url AS "videoUrl",
-             v.storage_mode AS "storageMode", v.moderation_status AS "moderationStatus",
-             v.likes_count AS "likesCount", v.shares_count AS "sharesCount",
-             v.contest_id AS "contestId", v.votes_count AS "votesCount",
-             v.created_at AS "createdAt", v.updated_at AS "updatedAt",
-             COALESCE((SELECT jsonb_agg(jsonb_build_object('authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
-                       FROM video_comments c WHERE c.video_id = v.id), '[]'::jsonb) AS comments
-        FROM videos v WHERE ${where.join(" AND ")}
-       ORDER BY v.created_at DESC LIMIT 60`, values);
-    res.json({ items: result.rows });
+    const [result, ranking] = await Promise.all([
+      query(`
+        SELECT v.id AS "_id", v.title, v.description, v.category, v.creator_id AS "creatorId",
+               v.creator_name AS "creatorName", v.creator_role AS "creatorRole", v.video_url AS "videoUrl",
+               v.storage_mode AS "storageMode", v.moderation_status AS "moderationStatus",
+               v.likes_count AS "likesCount", v.shares_count AS "sharesCount",
+               v.contest_id AS "contestId", v.votes_count AS "votesCount",
+               v.created_at AS "createdAt", v.updated_at AS "updatedAt",
+               COALESCE((SELECT jsonb_agg(jsonb_build_object('authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
+                         FROM video_comments c WHERE c.video_id = v.id), '[]'::jsonb) AS comments
+          FROM videos v WHERE ${where.join(" AND ")}
+         ORDER BY v.created_at DESC LIMIT 60`, values),
+      query(`
+        SELECT v.id AS "_id", v.title, v.category, v.creator_name AS "creatorName",
+               v.likes_count AS "likesCount", v.shares_count AS "sharesCount",
+               (v.likes_count + v.shares_count) AS "score"
+          FROM videos v WHERE v.moderation_status = 'approved'
+         ORDER BY (v.likes_count + v.shares_count) DESC, v.likes_count DESC, v.shares_count DESC, v.created_at DESC
+         LIMIT 10`)
+    ]);
+    res.json({ items: result.rows, ranking: ranking.rows });
   } catch (e) { next(e); }
 });
 
