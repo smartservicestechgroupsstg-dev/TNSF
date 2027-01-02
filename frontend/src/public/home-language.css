@@ -1,26 +1,20 @@
 .home-language {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  border: 1px solid #7596a8;
-  border-radius: 8px;
-  padding: 3px;
-  color: white;
-}
-.home-language svg { margin: 0 5px; }
-.home-language button {
-  padding: 4px 10px;
-  min-height: 32px;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  min-width: 106px;
+  padding: 5px 12px;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: inherit;
-  font-size: 13px;
+  border-radius: 7px;
+  background: #ffcf78;
+  color: #072a42;
+  font-size: 14px;
   font-weight: 700;
 }
-.home-language button:hover { background: #25536b; }
-.home-language button[aria-pressed="true"] { background: #ffcf78; color: #072a42; }
-.home-language button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.home-language:hover { background: #ffdf9f; }
+.home-language:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .page[lang="ta"] { overflow-wrap: anywhere; line-height: 1.8; }
 .page[lang="ta"] .forum-story :is(h1,h2,h3),
 .page[lang="ta"] .brand b,

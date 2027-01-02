@@ -28,9 +28,17 @@ export function useHomeLanguage(isHome) {
 }
 
 export function HomeLanguage({ tamil, chooseLanguage }) {
-  return <div role="group" aria-label={tamil ? 'முகப்பு மொழி' : 'Homepage language'} className="home-language">
-    <Languages aria-hidden="true" size={17}/>
-    <button type="button" lang="en" aria-pressed={!tamil} onClick={() => chooseLanguage('en')}>English</button>
-    <button type="button" lang="ta" aria-pressed={tamil} onClick={() => chooseLanguage('ta')}>தமிழ்</button>
-  </div>;
+  const target = tamil ? 'en' : 'ta';
+  return (
+    <button
+      type="button"
+      className="home-language"
+      lang={target}
+      aria-label={tamil ? 'Switch to English' : 'தமிழ் மொழிக்கு மாறுக'}
+      onClick={() => chooseLanguage(target)}
+    >
+      <Languages aria-hidden="true" size={17} />
+      {tamil ? 'English' : 'தமிழ்'}
+    </button>
+  );
 }
