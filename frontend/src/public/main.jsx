@@ -322,6 +322,7 @@ function App() {
   const [postFeedback, setPostFeedback] = useState('');
   const [commentDrafts, setCommentDrafts] = useState({});
   const [commentsModalPostId, setCommentsModalPostId] = useState(null);
+  const [commentsSort, setCommentsSort] = useState('newest');
   const [shareFeedback, setShareFeedback] = useState({});
   const [likePending, setLikePending] = useState({});
   const highlightedPostRef = useRef('');
@@ -793,6 +794,12 @@ function App() {
   const pagedContests = usePagination(contests, 4);
   const pagedAcademy = usePagination(academyProfiles, 2);
   const commentsModalPost = posts.find((post) => post._id === commentsModalPostId) || null;
+  const commentsModalList = commentsModalPost ? [...(commentsModalPost.comments || [])].sort((a, b) => {
+    const ta = Date.parse(a.createdAt);
+    const tb = Date.parse(b.createdAt);
+    if (Number.isNaN(ta) || Number.isNaN(tb)) return 0;
+    return commentsSort === 'newest' ? tb - ta : ta - tb;
+  }) : [];
 
   useEffect(() => {
     if (!commentsModalPostId) return undefined;
@@ -994,7 +1001,12 @@ function App() {
   }
 
   function toggleComments(postId) {
-    setCommentsModalPostId((prev) => (prev === postId ? null : postId));
+    if (commentsModalPostId === postId) {
+      setCommentsModalPostId(null);
+      return;
+    }
+    setCommentsSort('newest');
+    setCommentsModalPostId(postId);
   }
 
   async function addPostComment(e, postId) {
@@ -2007,6 +2019,25 @@ function App() {
                       <p className="eyebrow">COMMUNITY DISCUSSION</p>
                       <h3 id="comments-modal-title">Comments ({(commentsModalPost.comments || []).length})</h3>
                       <p className="comments-modal-post-title">{commentsModalPost.title}</p>
+                      <div className="comments-sort" role="group" aria-label="Sort comments">
+                        <span className="comments-sort-label">Sort:</span>
+                        <button
+                          type="button"
+                          className={`comments-sort-btn${commentsSort === 'newest' ? ' active' : ''}`}
+                          aria-pressed={commentsSort === 'newest'}
+                          onClick={() => setCommentsSort('newest')}
+                        >
+                          Newest
+                        </button>
+                        <button
+                          type="button"
+                          className={`comments-sort-btn${commentsSort === 'oldest' ? ' active' : ''}`}
+                          aria-pressed={commentsSort === 'oldest'}
+                          onClick={() => setCommentsSort('oldest')}
+                        >
+                          Oldest
+                        </button>
+                      </div>
                     </div>
                     <button
                       type="button"
@@ -2019,9 +2050,9 @@ function App() {
                     </button>
                   </div>
                   <div className="comments-modal-body" tabIndex={0}>
-                    {(commentsModalPost.comments || []).length === 0 ? (
+                    {commentsModalList.length === 0 ? (
                       <p className="muted comments-empty">No comments yet. Be the first to comment.</p>
-                    ) : (commentsModalPost.comments || []).map((c, index) => (
+                    ) : commentsModalList.map((c, index) => (
                       <div className="post-comment" key={c.id || c._id || `${c.authorName || 'member'}-${index}`}>
                         <div className="post-comment-meta">
                           <strong>{c.authorName}</strong>
