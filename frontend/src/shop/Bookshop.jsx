@@ -1,3 +1,4 @@
+import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Atom, BookOpen, FileText, Globe2, Leaf, Microscope, Newspaper, Orbit, Rocket, Search } from 'lucide-react';
 import { readings } from './readings.js';
@@ -138,7 +139,7 @@ export default function Bookshop({ articles }) {
       {free ? <div className="shop-reads">{stories.map(a => <article key={a.slug} lang={a.language || 'en'}>
         <small>{a.category || 'Science'} · {a.paragraphs || a.memberPublication || a.pdfUrl ? 'Free to read' : 'Summary'}</small>
         <h3><a href={a.paragraphs ? '/shop?read=' + a.slug + '#articles' : '/article/' + encodeURIComponent(a.slug) + '?from=shop'}>{a.title}</a></h3>
-        <p>{a.abstract}</p><ArrowRight size={20} />
+        <CardDetails text={a.abstract} tamil={a.language === 'ta'} /><ArrowRight size={20} />
       </article>)}</div> :
         <div className="shop-list">
           {page.pageItems.map(item => <Publication key={item.id} item={item} />)}

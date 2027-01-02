@@ -1,3 +1,4 @@
+import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -179,11 +180,6 @@ function formatDateRange(start, end) {
   return a || b || 'Dates to be announced';
 }
 
-function excerpt(str = '', len = 175) {
-  const s = String(str || '');
-  return s.length > len ? `${s.slice(0, len).trimEnd()}…` : s;
-}
-
 function LoadingNotice({ label = 'Loading…' }) {
   return (
     <p className="muted loading-msg" role="status">
@@ -192,7 +188,7 @@ function LoadingNotice({ label = 'Loading…' }) {
   );
 }
 
-function MemberCard({ member: m, t }) {
+function MemberCard({ member: m, t, tamil }) {
   const phoneHref = m.phone ? `tel:${String(m.phone).replace(/[^\d+]/g, '')}` : '';
   return (
     <article className="card member-card">
@@ -207,7 +203,7 @@ function MemberCard({ member: m, t }) {
       {m.phone && (
         <a className="member-phone" href={phoneHref}><Phone size={13} /> {m.phone}</a>
       )}
-      {m.bio && <p>{t(m.bio)}</p>}
+      <CardDetails text={t(m.bio)} tamil={tamil} />
       {(m.profileUrl || m.email) && (
         <div className="card-foot">
           <span>{t(m.email || 'TNSF Member')}</span>
@@ -220,13 +216,13 @@ function MemberCard({ member: m, t }) {
   );
 }
 
-function MemberGroup({ title, items, t }) {
+function MemberGroup({ title, items, t, tamil }) {
   const pager = usePagination(items, 8, `${title}|${items.length}`);
   return (
     <div className="member-group">
       <h3 className="member-group-title">{t(title)}</h3>
       <div className="grid-4">
-        {pager.pageItems.map((m) => <MemberCard t={t} key={m._id} member={m} />)}
+        {pager.pageItems.map((m) => <MemberCard tamil={tamil} t={t} key={m._id} member={m} />)}
       </div>
       <Pagination t={t} {...pager} label={t(title)} />
     </div>
@@ -356,7 +352,6 @@ function App() {
   const [opportunityFeed, setOpportunityFeed] = useState({ configured: false, ok: false, stale: false });
   const [oppType, setOppType] = useState('All');
   const [oppQuery, setOppQuery] = useState('');
-  const [expandedOpps, setExpandedOpps] = useState({});
 
   const [journals, setJournals] = useState([]);
   const [journalScope, setJournalScope] = useState('All');
@@ -1353,7 +1348,7 @@ function App() {
               <div className="card" key={n._id}>
                 <span className="tag">{t(n.category || 'notice')} · {t(n.audienceRole || 'all')}</span>
                 <h3>{t(n.title)}</h3>
-                <p>{t(n.message)}</p>
+                <CardDetails text={t(n.message)} tamil={tamil} />
                 <div className="card-foot">
                   <span>{formatDate(n.createdAt, tamil ? 'ta-IN' : 'en-IN')}</span>
                   {n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{t("Source")} <ExternalLink size={13} /></a> : null}
@@ -1423,7 +1418,7 @@ function App() {
                   <div className="card" key={sub.name}>
                     <span className="tag">{t("SUBCOMMITTEE")}</span>
                     <h3>{t(sub.name)}</h3>
-                    <p>{t(sub.focus)}</p>
+                    <CardDetails text={t(sub.focus)} tamil={tamil} />
                     <div className="card-foot">
                       <span>{t("TNSF Committee")}</span>
                       <a href={sub.url} target="_blank" rel="noopener noreferrer">{t("Official Site")} <ExternalLink size={13} /></a>
@@ -1435,7 +1430,7 @@ function App() {
                 <div className="card">
                   <span className="tag">{t("STATE OFFICE BEARERS & EXECUTIVE")}</span>
                   <h3>{t("Governance & State Center")}</h3>
-                  <p>{t("Official State Office Bearers and State Executive Committee details are maintained by the statewide TNSF organization rather than fabricated here. Only verified records are published on this portal; consult the official TNSF directory for the current roster.")}</p>
+                  <CardDetails text={t("Official State Office Bearers and State Executive Committee details are maintained by the statewide TNSF organization rather than fabricated here. Only verified records are published on this portal; consult the official TNSF directory for the current roster.")} tamil={tamil} />
                   <div className="card-foot">
                     <span>{OFFICIAL_TNSF.stateCenterEmail}</span>
                     <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">{t("TNSF Reference")} <ExternalLink size={13} /></a>
@@ -1444,7 +1439,7 @@ function App() {
                 <div className="card">
                   <span className="tag">{t("DISTRICT SECRETARIES")}</span>
                   <h3>{t("District Units Across Tamil Nadu")}</h3>
-                  <p>{t("District-level coordination supports grassroots science activities, quizzes, and talent tests across districts. Verify active district contacts via official TNSF notices.")}</p>
+                  <CardDetails text={t("District-level coordination supports grassroots science activities, quizzes, and talent tests across districts. Verify active district contacts via official TNSF notices.")} tamil={tamil} />
                   <div className="card-foot">
                     <span>{OFFICIAL_TNSF.phone}</span>
                     <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">{t("Programs")} <ExternalLink size={13} /></a>
@@ -1472,7 +1467,7 @@ function App() {
                         <span className="timeline-year">{t(item.year)}</span>
                         <div className="timeline-content">
                           <h3>{t(item.title)}</h3>
-                          {item.description && <p>{t(item.description)}</p>}
+                          <CardDetails text={t(item.description)} tamil={tamil} />
                         </div>
                       </li>
                     ))}
@@ -1499,7 +1494,7 @@ function App() {
                 <LoadingNotice label={t("Loading member profiles…")} />
               ) : members.length ? (
                 memberGroups.map((group) => (
-                  <MemberGroup t={t} key={group.title} title={group.title} items={group.items} />
+                  <MemberGroup tamil={tamil} t={t} key={group.title} title={group.title} items={group.items} />
                 ))
               ) : <p className="muted">{t("Member profiles will appear here once added by administrators.")}</p>}
             </section>
@@ -1595,7 +1590,7 @@ function App() {
                     <h3>{t(art.title === 'Tamil Nadu Science Forum: Four Decades of Science for the People'
                       ? 'Four Decades of the Tamil Nadu Science Forum'
                       : art.title)}</h3>
-                    <p>{excerpt(t(art.abstract))}</p>
+                    <CardDetails text={t(art.abstract)} tamil={tamil} />
                     <div className="card-foot">
                       <span>{formatDate(art.publishedAt, tamil ? 'ta-IN' : 'en-IN')}</span>
                       <div className="row-actions">
@@ -1625,7 +1620,7 @@ function App() {
                       <div className="card" key={iss._id}>
                         <span className="tag">{t(iss.magazine || 'TNSF')} {t("· Vol")} {iss.volume}{t(", Issue")} {iss.issueNumber}</span>
                         <h3>{t(iss.title)}</h3>
-                        <p>{t(iss.description || `Year ${iss.year}`)}</p>
+                        <CardDetails text={t(iss.description || `Year ${iss.year}`)} tamil={tamil} />
                         <div className="card-foot">
                           <span>{t("Year:")} {iss.year}</span>
                           <IssueReader issue={iss} t={t} tamil={tamil} />
@@ -1671,7 +1666,7 @@ function App() {
               </div>
               <div className="card">
                 <h3>{t("Trending Topics & Research Summary")}</h3>
-                <p>{t("Track Space & Astronomy (ISRO, NASA), AI & Technology, Physics, Chemistry, Biology, Environment, Experiments, and Research.")}</p>
+                <CardDetails text={t("Track Space & Astronomy (ISRO, NASA), AI & Technology, Physics, Chemistry, Biology, Environment, Experiments, and Research.")} tamil={tamil} />
                 <div className="row-actions">
                   {scienceFeed.filter((i) => i.trending).map((trend) => (
                     <span className="tag" key={trend._id}>{t("Trending:")} {t(trend.title)}</span>
@@ -1718,7 +1713,7 @@ function App() {
                 <article className="card" key={item._id}>
                   <span className="tag">{t(item.category)}{item.isFeedItem ? ' · Live Feed' : ''}</span>
                   <h3>{t(item.title)}</h3>
-                  <p>{item.summary}</p>
+                  <CardDetails text={item.summary} tamil={tamil} />
                   <div className="card-foot">
                     <span>{item.publisher} · {formatDate(item.publishedAt)}</span>
                     <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{t("Source")} <ExternalLink size={13} /></a>
@@ -1779,7 +1774,7 @@ function App() {
                       ? <a href={ACADEMY_PATH}>{academy.name} <ArrowUpRight size={16} /></a>
                       : academy.name}</h3>
                     {academy.tagline && <p className="academy-tagline">{academy.tagline}</p>}
-                    <p>{academy.description}</p>
+                    <CardDetails text={academy.description} tamil={tamil} />
                     <div className="grid-2 academy-lists">
                       {academy.exams && (
                         <div>
@@ -1827,11 +1822,7 @@ function App() {
             <div className="grid-3">
               {initialLoading ? (
                 <LoadingNotice label={t("Loading opportunities…")} />
-              ) : pagedOpportunities.pageItems.map((op) => {
-                const oppText = String(op.summary || 'Official notification').trim();
-                const oppLong = oppText.length > 140;
-                const oppExpanded = !!expandedOpps[op._id];
-                return (
+              ) : pagedOpportunities.pageItems.map((op) => (
                 <article className="card opp-card" key={op._id}>
                   <span className="tag">{t(op.type)}{op.isFeedItem ? ' · Live Feed' : ''}{op.isSampleData ? ' · Sample' : ''}</span>
                   <h3>{op.title}</h3>
@@ -1842,27 +1833,14 @@ function App() {
                   ) : op.publishedAt ? (
                     <p><strong>{t("Published:")}</strong> {formatDate(op.publishedAt)}</p>
                   ) : null}
-                  <div className="opp-summary">
-                    <p>{oppExpanded || !oppLong ? oppText : excerpt(oppText, 140)}</p>
-                    {oppLong && (
-                      <button
-                        type="button"
-                        className="more-btn"
-                        aria-expanded={oppExpanded}
-                        onClick={() => setExpandedOpps((prev) => ({ ...prev, [op._id]: !oppExpanded }))}
-                      >
-                        {oppExpanded ? t('Less') : t('More')}
-                      </button>
-                    )}
-                  </div>
+                  <CardDetails text={op.summary || 'Official notification'} tamil={tamil} />
                   <div className="card-foot">
                     <a href={op.isFeedItem ? op.sourceUrl || op.applyUrl : op.applyUrl} target="_blank" rel="noopener noreferrer">
                       {op.isFeedItem ? t('Original Article') : t('Official Link')} <ExternalLink size={13} />
                     </a>
                   </div>
                 </article>
-                );
-              })}
+              ))}
               {!initialLoading && !filteredOpportunities.length && (
                 <p className="muted">
                   {opportunities.length
@@ -1925,7 +1903,7 @@ function App() {
                   <p><strong>{t("Publisher:")}</strong> {j.publisher}</p>
                   <p><strong>{t("Discipline:")}</strong> {j.discipline}</p>
                   {j.issn ? <p><strong>{t("ISSN:")}</strong> {j.issn}</p> : null}
-                  <p>{j.description}</p>
+                  <CardDetails text={j.description} tamil={tamil} />
                   <div className="card-foot">
                     <span>{j.isFeedItem ? t('Live OpenAlex record') : t('Verified Reference')}</span>
                     <a href={j.url} target="_blank" rel="noopener noreferrer">{t("Visit Journal")} <ExternalLink size={13} /></a>
@@ -2011,7 +1989,7 @@ function App() {
                       {post.authorVerified ? <span className="tag"><CheckCircle2 size={12} /> {t("Verified")}</span> : null}
                     </div>
                     <h3>{post.title}</h3>
-                    <p>{post.body}</p>
+                    <CardDetails text={post.body} tamil={tamil} />
                     <p className="muted">{t("By")} {post.authorName} · {formatDate(post.createdAt)}</p>
                     <div className="row-actions">
                       <button
@@ -2297,7 +2275,7 @@ function App() {
                 <article className="card" key={v._id}>
                   <span className="tag"><Video size={12} /> {t(v.category)} · {v.creatorRole}</span>
                   <h3>{v.title}</h3>
-                  <p>{v.description}</p>
+                  <CardDetails text={v.description} tamil={tamil} />
                   <p className="muted">{t("By")} {v.creatorName} · {formatDate(v.createdAt)}</p>
                   <div className="row-actions">
                     <a href={v.videoUrl.startsWith('/uploads/') ? `${API.replace(/\/api$/, '')}${v.videoUrl}` : v.videoUrl} target="_blank" rel="noopener noreferrer" className="chip-btn">
@@ -2420,8 +2398,7 @@ function App() {
                   <h3>{t(p.title)}</h3>
                   <p className="meta-line"><MapPin size={13} /> {t(p.location || 'Coimbatore')}</p>
                   <p className="meta-line"><Calendar size={13} /> {formatDateRange(p.startDate, p.endDate)}</p>
-                  {p.summary && <p>{p.summary}</p>}
-                  {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
+                  <CardDetails text={p.summary} details={p.description} tamil={tamil} />
                   <div className="card-foot">
                     <span>{p.attachmentUrl ? t('Brochure available') : t('Program details')}</span>
                     <div className="row-actions">
@@ -2460,7 +2437,7 @@ function App() {
                 <div className="card" key={mag.id}>
                   <span className="tag">{t(mag.language)} · {t(mag.audience)}</span>
                   <h3>{mag.name}</h3>
-                  <p>{mag.note}</p>
+                  <CardDetails text={mag.note} tamil={tamil} />
                   <div className="card-foot">
                     <span>{t("Periodical")}</span>
                     <a href={mag.url}>{t("View on TNSF")} <ExternalLink size={13} /></a>
@@ -2473,7 +2450,7 @@ function App() {
                 <div className="card" key={t(act.title)}>
                   <span className="tag">{t("ACTIVITY & BOOKS")}</span>
                   <h3>{t(act.title)}</h3>
-                  <p>{t(act.description)}</p>
+                  <CardDetails text={t(act.description)} tamil={tamil} />
                   <div className="card-foot">
                     <span>{t("TNSF Program")}</span>
                     <a href={act.url} target="_blank" rel="noopener noreferrer">{t("View Details")} <ExternalLink size={13} /></a>
@@ -2533,8 +2510,7 @@ function App() {
                   )}
                   {p.classLevel && <p><strong>{t("Class / Grade:")}</strong> {p.classLevel}</p>}
                   {p.mentor && <p><strong>{t("Mentor:")}</strong> {p.mentor}</p>}
-                  {p.summary && <p>{p.summary}</p>}
-                  {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
+                  <CardDetails text={p.summary} details={p.description} tamil={tamil} />
                   {(p.attachmentUrl || p.externalUrl) && (
                     <div className="card-foot">
                       <span>{t("Project resources")}</span>
@@ -2638,7 +2614,7 @@ function App() {
                       ? <><Newspaper size={12} /> {p.sourceName || 'Live feed'}</>
                       : <><MapPin size={12} /> {t(p.location || 'Coimbatore')}</>}
                   </p>
-                  {p.summary && <p>{excerpt(p.summary, 200)}</p>}
+                  <CardDetails text={p.summary || p.body} tamil={tamil} />
                   <div className="card-foot">
                     <span>{p.isFeedItem ? `Live feed · ${p.sourceName || 'External source'}` : t('Press release')}</span>
                     <div className="row-actions">

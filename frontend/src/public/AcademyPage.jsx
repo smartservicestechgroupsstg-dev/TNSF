@@ -1,3 +1,4 @@
+import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Clock,
@@ -15,7 +16,7 @@ function Call({ number = contacts[0], label, className }) {
   );
 }
 
-function AcademyProfile({ profile, t }) {
+function AcademyProfile({ profile, t, lang }) {
   const { description, tagline, location, phone, email, websiteUrl, imageUrl } = profile;
   const lists = [[t.exams, profile.exams], [t.highlights, profile.highlights]];
   return (
@@ -23,7 +24,7 @@ function AcademyProfile({ profile, t }) {
       <h2>{t.about}</h2>
       {/^https?:\/\//i.test(imageUrl) && <img src={imageUrl} alt="" loading="lazy" />}
       {tagline && <strong>{tagline}</strong>}
-      <p>{description}</p>
+      <CardDetails text={description} tamil={lang === 'ta'} />
       {lists.map(([heading, value]) => value && (
         <div key={heading}>
           <h3>{heading}</h3>
@@ -131,7 +132,7 @@ export default function AcademyPage({ profile, onOpportunities, lang = 'en' }) {
           </div>
         </section>
 
-        {profile && <AcademyProfile profile={profile} t={t} />}
+        {profile && <AcademyProfile profile={profile} t={t} lang={lang} />}
         <div className="ak-links ak-resources">
           <a href={`https://www.tnpsc.gov.in/${lang === 'ta' ? 'tamil' : 'english'}/syllabus.html`} target="_blank" rel="noopener noreferrer">
             {t.syllabus} <ArrowUpRight size={16} aria-hidden="true" />

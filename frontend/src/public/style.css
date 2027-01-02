@@ -165,7 +165,11 @@ button { cursor: pointer; }
 .opp-card h3 { font-size: 15.5px; line-height: 1.35; }
 .opp-card p { font-size: 13.5px; line-height: 1.5; }
 .opp-card .card-foot { padding-top: 8px; }
-.opp-summary p { color: var(--muted); margin: 0; }
+.card-details { min-width: 0; overflow-wrap: anywhere; }
+.card-details p { white-space: pre-wrap; }
+.card-details .more-btn { min-height: 26px; }
+/* A stretched article link covers the rest of the reading card. */
+.shop-reads .card-details .more-btn { position: relative; z-index: 1; }
 .more-btn {
   background: none; border: none; padding: 0; margin-top: 2px;
   color: var(--navy); font-size: 13px; font-weight: 700; text-decoration: underline;
