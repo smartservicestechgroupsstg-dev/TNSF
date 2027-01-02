@@ -23,7 +23,6 @@ import ApprovalsPanel from './ApprovalsPanel.jsx';
 import ApprovalControlPanel from './ApprovalControlPanel.jsx';
 import ProgramsPanel from './ProgramsPanel.jsx';
 import PressPanel from './PressPanel.jsx';
-import BookshopAdmin from './BookshopAdmin.jsx';
 import HomepagePanel from './HomepagePanel.jsx';
 import Pagination, { usePagination } from '../components/Pagination.jsx';
 import { dateOnlyToUtc, istLocalDateTimeToUtc } from './dateUtils.js';
@@ -42,7 +41,6 @@ const tabs = [
   ['press', 'Press Releases', FileText],
   ['homepage', 'Homepage & Academy', History],
   ['screening', 'Originality Screening', ShieldCheck],
-  ['shop', 'Bookshop & Orders', BookOpen],
   ['audit', 'Audit Logs', History],
 ];
 
@@ -299,7 +297,7 @@ function App() {
           <div><strong>{user?.name}</strong></div>
           <div>Role: {user?.role}</div>
         </div>
-        {tabs.filter(([key]) => key === 'shop' ? ['admin', 'super_admin'].includes(user?.role) : user?.role !== 'editor' || !['users', 'audit'].includes(key)).map(([key, label, Icon]) => (
+        {tabs.filter(([key]) => user?.role !== 'editor' || !['users', 'audit'].includes(key)).map(([key, label, Icon]) => (
           <button
             key={key}
             type="button"
@@ -816,8 +814,6 @@ function App() {
         {tab === 'screening' && <JournalScreening articles={articles} api={api}
           initialText={screenInput.text} initialArticleId={screenInput.articleId}
           onReturn={screenInput.fromForm ? () => setTab('articles') : null} />}
-
-        {tab === 'shop' && ['admin', 'super_admin'].includes(user?.role) && <BookshopAdmin token={token} />}
 
         {tab === 'audit' && (
           <div className="panel">

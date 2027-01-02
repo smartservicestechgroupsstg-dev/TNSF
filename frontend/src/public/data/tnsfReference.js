@@ -1,3 +1,5 @@
+import { products, magazineInfo, statePlansUrl } from '../../shop/catalogue.js';
+
 export const OFFICIAL_TNSF = {
   nameEn: 'Tamil Nadu Science Forum (TNSF) – Coimbatore',
   nameTa: 'தமிழ்நாடு அறிவியல் இயக்கம் – கோயம்புத்தூர்',
@@ -24,13 +26,10 @@ export const SUBCOMMITTEES = [
   { name: 'Health', focus: 'Public health literacy, medical awareness, and community wellness', url: 'https://tnsf.co.in/' },
 ];
 
-export const MAGAZINES = [
-  { name: 'Thulir (துளிர்)', language: 'Tamil', audience: 'Children & Students', note: 'Long-running Tamil children’s science magazine listed on TNSF subscriptions.', url: 'https://tnsf.co.in/magazines-subscriptions/' },
-  { name: 'Jantar Mantar', language: 'English', audience: 'Students & Science Readers', note: 'English science magazine for young learners listed on TNSF subscriptions.', url: 'https://tnsf.co.in/magazines-subscriptions/' },
-  { name: 'Vignana Siragu (விஞ்ஞான சிறகு)', language: 'Tamil', audience: 'Members & General Readers', note: 'Science news and forum activities magazine listed on TNSF subscriptions.', url: 'https://tnsf.co.in/magazines-subscriptions/' },
-  { name: 'Arivu Thenral (அறிவுத் தென்றல்)', language: 'Tamil', audience: 'Women & Self-Help Groups', note: 'Monthly magazine with women’s participation listed on TNSF subscriptions.', url: 'https://tnsf.co.in/magazines-subscriptions/' },
-  { name: 'Vizhuthu (விழுது)', language: 'Tamil', audience: 'Teachers & Educators', note: 'Educator-focused publication listed on TNSF subscriptions.', url: 'https://tnsf.co.in/magazines-subscriptions/' },
-];
+export const MAGAZINES = products.filter(p => p.subscription).map(item => ({
+  id: item.id, name: item.title, language: item.language, audience: item.audience,
+  note: magazineInfo(item), url: item.plans?.length ? statePlansUrl : (item.link || statePlansUrl),
+}));
 
 export const ACTIVITIES = [
   {
