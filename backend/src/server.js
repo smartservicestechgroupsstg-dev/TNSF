@@ -1,3 +1,4 @@
+import { registerQuizzes } from './quizzes.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1393,6 +1394,11 @@ app.get('/api/headlines', async (_req, res, next) => {
 
 // --- ADMIN & SUPER ADMIN ENDPOINTS ---
 const staffRoles = ['admin', 'super_admin', 'editor'];
+
+registerQuizzes(app, query, rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5,
+  message: { error: 'Too many quiz submissions. Please try again later.' },
+}), requireAuth, requireRole(...staffRoles));
 
 app.get('/api/admin/overview', requireAuth, requireRole(...staffRoles), async (_req, res, next) => {
   try {

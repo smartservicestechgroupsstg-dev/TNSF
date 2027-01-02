@@ -1,3 +1,4 @@
+import { registerQuizzes } from './lib/quizzes.js';
 import crypto from 'node:crypto';
 import { hashPassword, verifyPassword } from './lib/password.js';
 import jwt from 'jsonwebtoken';
@@ -1342,6 +1343,11 @@ app.get('/api/headlines', async (_req, res, next) => {
 
 // --- ADMIN & SUPER ADMIN ENDPOINTS ---
 const staffRoles = ['admin', 'super_admin', 'editor'];
+
+registerQuizzes(app, query, rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 5,
+  message: { error: 'Too many quiz submissions. Please try again later.' },
+}), requireAuth, requireRole(...staffRoles));
 
 app.get('/api/admin/overview', requireAuth, requireRole(...staffRoles), async (_req, res, next) => {
   try {
