@@ -509,3 +509,27 @@ a.ticker-item:hover, a.ticker-item:focus-visible { color: #ffd699; text-decorati
   .science-research { width: 100%; gap: 8px; }
   .science-research .search-box { flex: 1; }
 }
+
+.live-session-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+.live-session-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 18px;
+  border: 1px solid #c4d6df;
+  border-top: 3px solid #086d65;
+  border-radius: 6px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.live-session-card h4, .live-session-card p { margin: 0; }
+.live-session-card h4 { font-size: 1.1rem; line-height: 1.4; color: #073851; }
+.live-session-card .live-session-date { display: flex; gap: 8px; color: #075e56; font-weight: 600; }
+.live-session-date svg { flex: none; margin-top: 3px; }
+.live-session-card .row-actions { margin-top: auto; padding-top: 6px; }

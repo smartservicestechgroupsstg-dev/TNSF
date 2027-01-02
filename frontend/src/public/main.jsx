@@ -1,3 +1,4 @@
+import { sessionTiming } from '../sessionTime.js';
 import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -357,7 +358,22 @@ function App() {
   const [journalScope, setJournalScope] = useState('All');
   const [journalQuery, setJournalQuery] = useState('');
 
-  const [liveSessions, setLiveSessions] = useState([]);
+  const [sessions, setLiveSessions] = useState([]);
+  const [now, setNow] = useState(Date.now);
+  const liveSessions = useMemo(() => sessions.map(sessionTiming).filter(s => s.expires > now), [sessions, now]);
+  useEffect(() => {
+    const refresh = () => setNow(Date.now());
+    const next = Math.min(...liveSessions.map(s => s.expires));
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(refresh, Math.min(2147483647, Math.max(1, next - Date.now())));
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('pageshow', refresh);
+    };
+  }, [liveSessions]);
   const [regForm, setRegForm] = useState({ sessionId: '' });
   const [regMessage, setRegMessage] = useState('');
 
@@ -478,6 +494,7 @@ function App() {
       }
       if (liveRes.ok) {
         const d = await safeJson(liveRes);
+        setNow(Date.now());
         setLiveSessions(Array.isArray(d.items) ? d.items : []);
       }
       if (vidRes.ok) {
@@ -855,6 +872,16 @@ function App() {
     return ordered;
   }, [members]);
   const pagedNotifications = usePagination(notifications, 6);
+  useEffect(() => {
+    if (regForm.sessionId && !liveSessions.some(s => s._id === regForm.sessionId)) {
+      setRegForm({ sessionId: '' });
+      setRegMessage('');
+    }
+  }, [liveSessions, regForm.sessionId]);
+  const sessionDate = new Intl.DateTimeFormat(tamil ? 'ta-IN' : 'en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
+    hour: 'numeric', minute: '2-digit', hour12: true,
+  });
   const pagedLiveSessions = usePagination(liveSessions, 4);
   const pagedAcademy = usePagination(academyProfiles, 2);
   const commentsModalPost = posts.find((post) => post._id === commentsModalPostId) || null;
@@ -1114,7 +1141,7 @@ function App() {
   async function registerLiveSession(e) {
     e.preventDefault();
     setRegMessage('');
-    if (!regForm.sessionId) return;
+    if (!liveSessions.some(s => s._id === regForm.sessionId && s.expires > Date.now())) return;
     const res = await memberRequest(`${API}/live-sessions/${regForm.sessionId}/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2133,18 +2160,25 @@ function App() {
                 <h3>{t("Sessions & Registration")}</h3>
                 {initialLoading ? (
                   <LoadingNotice label={t("Loading live sessions…")} />
-                ) : pagedLiveSessions.pageItems.map((s) => (
-                  <div key={s._id} style={{ padding: '8px 0', borderBottom: '1px solid #eef2f6' }}>
-                    <strong>{s.title}</strong> <span className="tag">{s.sessionType}</span>
-                    <p className="muted">{t("Speaker:")} {s.speaker} · {formatDate(s.scheduledAt)} · {s.attendeeCount || 0} {t("registered")}</p>
+                ) : !liveSessions.length ? (
+                  <p role="status">{tamil ? 'தற்போது திட்டமிடப்பட்ட அமர்வுகள் இல்லை.' : 'No sessions are scheduled right now.'}</p>
+                ) : <div className="live-session-grid">{pagedLiveSessions.pageItems.map((s) => (
+                  <article key={s._id} className="live-session-card">
+                    <span className="tag">{s.sessionType}</span>
+                    <h4>{s.title}</h4>
+                    <p className="live-session-date"><Calendar size={17} aria-hidden="true" />
+                      <time dateTime={s.scheduledAt}>{s.explicit ? sessionDate.formatRange(s.start, s.expires) : sessionDate.format(s.start)} IST</time>
+                    </p>
+                    <p>{t("Speaker:")} {s.speaker}</p>
+                    <p className="muted">{s.attendeeCount || 0} {t("registered")}</p>
                     <div className="row-actions">
                       {s.streamUrl ? <a href={s.streamUrl} target="_blank" rel="noopener noreferrer">{t("Stream Link")}</a> : null}
                       {s.recordingUrl ? <a href={s.recordingUrl} target="_blank" rel="noopener noreferrer">{t("Recording")}</a> : null}
                     </div>
-                  </div>
-                ))}
+                  </article>
+                ))}</div>}
                 <Pagination t={t} {...pagedLiveSessions} label={t("Live sessions pagination")} />
-                {currentUser ? (<form onSubmit={registerLiveSession} className="form-grid" style={{ marginTop: 12 }}>
+                {liveSessions.length > 0 && (currentUser ? (<form onSubmit={registerLiveSession} className="form-grid" style={{ marginTop: 12 }}>
                   <label>
                     {t("Select Session")}
                     <select required value={regForm.sessionId} onChange={(e) => setRegForm({ ...regForm, sessionId: e.target.value })}>
@@ -2158,7 +2192,7 @@ function App() {
                   </div>
                 </form>) : (
               <button type="button" className="btn primary" style={{ marginTop: 12 }} onClick={openMemberLogin}>{t("Sign in to register for a session")}</button>
-            )}
+            ))}
               </div>
               )}
 

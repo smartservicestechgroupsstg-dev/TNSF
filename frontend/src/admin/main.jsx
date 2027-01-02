@@ -146,7 +146,7 @@ function App() {
     title: '',
     speaker: '',
     sessionType: 'Live Webinar',
-    scheduledAt: '',
+    scheduledAt: '', endsAt: '',
     streamUrl: '',
   });
 
@@ -788,8 +788,16 @@ function App() {
               style={{ marginBottom: 20 }}
               onSubmit={handleAction(async (e) => {
                 e.preventDefault();
-                const data = await api('/admin/live-sessions', { method: 'POST', body: JSON.stringify({ ...liveForm, scheduledAt: istLocalDateTimeToUtc(liveForm.scheduledAt) }) });
-                setLiveForm({ title: '', speaker: '', sessionType: 'Live Webinar', scheduledAt: '', streamUrl: '' });
+                const scheduledAt = istLocalDateTimeToUtc(liveForm.scheduledAt);
+                const endsAt = istLocalDateTimeToUtc(liveForm.endsAt);
+                if (endsAt <= scheduledAt || Date.parse(endsAt) <= Date.now()) {
+                  throw new Error('Choose an end time after the start time and in the future.');
+                }
+                const data = await api('/admin/live-sessions', {
+                  method: 'POST',
+                  body: JSON.stringify({ ...liveForm, scheduledAt, endsAt, description: 'Ends at: ' + endsAt }),
+                });
+                setLiveForm({ title: '', speaker: '', sessionType: 'Live Webinar', scheduledAt: '', endsAt: '', streamUrl: '' });
                 setNotice(data.message || 'Live session scheduled.');
                 loadAll(token);
               })}
@@ -797,7 +805,8 @@ function App() {
               <label className="wide"><strong>Schedule TNSF Live Session</strong></label>
               <label>Session Title<input required value={liveForm.title} onChange={(e) => setLiveForm({ ...liveForm, title: e.target.value })} /></label>
               <label>Speaker<input required value={liveForm.speaker} onChange={(e) => setLiveForm({ ...liveForm, speaker: e.target.value })} /></label>
-              <label>Date/Time<input type="datetime-local" required value={liveForm.scheduledAt} onChange={(e) => setLiveForm({ ...liveForm, scheduledAt: e.target.value })} /></label>
+              <label>Starts (IST)<input type="datetime-local" required value={liveForm.scheduledAt} onChange={(e) => setLiveForm({ ...liveForm, scheduledAt: e.target.value })} /></label>
+              <label>Ends (IST)<input type="datetime-local" required min={liveForm.scheduledAt} value={liveForm.endsAt} onChange={(e) => setLiveForm({ ...liveForm, endsAt: e.target.value })} /></label>
               <label>Stream / Event Link<input value={liveForm.streamUrl} onChange={(e) => setLiveForm({ ...liveForm, streamUrl: e.target.value })} /></label>
               <div className="wide"><button type="submit" className="btn secondary">Schedule Session</button></div>
             </form>

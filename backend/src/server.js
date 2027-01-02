@@ -802,6 +802,14 @@ app.get('/api/journals', async (req, res, next) => {
 
 
 
+// Compare fixed-width UTC ISO timestamps without casting arbitrary description text.
+// Older sessions expire at midnight following their scheduled date in India.
+const activeSessionSql = `(CASE
+  WHEN s.description ~ '^Ends at: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$'
+    THEN substring(s.description FROM 10) > to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  ELSE (s.scheduled_at AT TIME ZONE 'Asia/Kolkata')::date >= (now() AT TIME ZONE 'Asia/Kolkata')::date
+END)`;
+
 app.get('/api/live-sessions', async (_req, res, next) => {
   try {
     const result = await query(`
@@ -811,7 +819,7 @@ app.get('/api/live-sessions', async (_req, res, next) => {
              s.created_at AS "createdAt", s.updated_at AS "updatedAt",
              COUNT(r.id)::int AS "attendeeCount"
         FROM live_sessions s LEFT JOIN session_registrations r ON r.session_id = s.id
-       WHERE s.approval_status = 'approved'
+       WHERE s.approval_status = 'approved' AND ${activeSessionSql}
        GROUP BY s.id ORDER BY s.scheduled_at ASC LIMIT 50`);
     res.json({ items: result.rows });
   } catch (e) { next(e); }
@@ -824,11 +832,11 @@ app.post('/api/live-sessions/:id/register', requireAuth, async (req, res, next) 
     const { _id: memberId, name, email, role } = req.user;
     const inserted = await query(`
       INSERT INTO session_registrations (session_id, member_id, name, email, role)
-      SELECT id, $2, $3, $4, $5 FROM live_sessions WHERE id = $1 AND approval_status = 'approved'
+      SELECT id, $2, $3, $4, $5 FROM live_sessions s WHERE id = $1 AND approval_status = 'approved' AND ${activeSessionSql}
       ON CONFLICT (session_id, member_id) DO NOTHING
       RETURNING session_id`, [req.params.id, memberId, name, email, role]);
     if (!inserted.rowCount) {
-      const exists = await query("SELECT 1 FROM live_sessions WHERE id = $1 AND approval_status = 'approved'", [req.params.id]);
+      const exists = await query(`SELECT 1 FROM live_sessions s WHERE id = $1 AND approval_status = 'approved' AND ${activeSessionSql}`, [req.params.id]);
       if (!exists.rowCount) return res.status(404).json({ error: 'Session not found' });
     }
     const count = await query('SELECT COUNT(*)::int AS count FROM session_registrations WHERE session_id = $1', [req.params.id]);
