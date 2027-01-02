@@ -7,7 +7,7 @@
 .fs-opening,.fs-local,.fs-body { padding: clamp(28px,4vw,52px) var(--page-pad); }
 .fs-opening,.fs-local { display: grid; gap: 6%; align-items: center; }
 .fs-opening { grid-template-columns: 2.3fr 1fr; background: #faf7ee; border-bottom: 1px solid #e3e0d8; }
-.fs-art { width: 100%; max-width: 355px; justify-self: center; }
+.fs-logo { width: min(100%, 200px); height: auto; justify-self: center; }
 .forum-story .fs-kicker { color: var(--sea); font-weight: 700; display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 10px; }
 .forum-story .fs-summary { margin: 14px 0 22px; max-width: 70ch; font-size: 17px; }
 .fs-motto { padding-left: 18px; border-left: 4px solid #d89024; }
@@ -36,7 +36,7 @@
 .fs-local a+a { border-top: 1px solid #416271; }
 @media(max-width: 800px) {
   .fs-opening,.fs-local { grid-template-columns: 1fr; gap: 14px; }
-  .fs-art { display: none; }
+  .fs-logo { width: 88px; grid-row: 1; }
   .forum-story :is(.fs-line,.fs-goals) { grid-template-columns: 1fr; }
   .fs-body li { padding: 0 0 22px 34px; }
   .fs-body li:last-child { padding-bottom: 0; }

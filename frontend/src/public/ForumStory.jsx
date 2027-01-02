@@ -18,23 +18,6 @@ const district = [
   [BookOpen, '/shop', 'Community reading', 'Read free articles and browse Tamil and English science publications.'],
 ];
 
-function BookArt() {
-  return <svg className="fs-art" viewBox="0 0 300 230" fill="none" aria-hidden="true">
-    <circle cx="150" cy="109" r="92" fill="#f9d68d" />
-    <g stroke="#103d51" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
-      {[0,60,120].map(a => <ellipse key={a} cx="150" cy="89" rx="65" ry="23" transform={'rotate('+a+' 150 89)'} />)}
-      <circle cx="150" cy="89" r="10" fill="#116e69"/><circle cx="211" cy="81" r="5" fill="#fff"/>
-      <circle cx="133" cy="141" r="5" fill="#fff"/><circle cx="123" cy="35" r="5" fill="#fff"/>
-      <path d="M29 154L150 178L271 154L280 195Q207 190 150 216Q93 190 20 195Z" fill="#0d6d6a"/>
-      <path d="M37 146Q97 144 150 177Q203 144 263 146L272 186Q207 182 150 207Q93 182 28 186Z" fill="#f9cf79"/>
-      <path d="M45 131Q95 130 150 177Q205 130 255 131L263 177Q207 172 150 207Q93 172 37 177Z" fill="#fffdf3"/>
-      <path d="M150 177V206M55 146Q90 148 132 175M54 157Q90 159 132 184M245 146Q210 148 168 175M246 157Q210 159 168 184" strokeWidth="1.5"/>
-      <path d="M38 65V89M26 77H50M249 23V43M239 33H259M267 92V106M260 99H274"/>
-    </g>
-    <g fill="#16736d"><circle cx="70" cy="34" r="4"/><circle cx="236" cy="110" r="4"/><circle cx="54" cy="110" r="3"/></g>
-  </svg>;
-}
-
 export default function ForumStory() {
   return <div className="forum-story">
     <section className="fs-opening" aria-labelledby="tnsf-introduction">
@@ -48,7 +31,7 @@ export default function ForumStory() {
           <p>Science in service of people, self-reliance, unity and national progress.</p>
         </div>
       </div>
-      <BookArt />
+      <img className="fs-logo" src="/tnsf-logo.png" alt="Tamil Nadu Science Forum logo" width="287" height="360" />
     </section>
     <section className="fs-body" aria-labelledby="fs-history">
       <div className="fs-heading">
