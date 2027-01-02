@@ -233,7 +233,8 @@ function MemberGroup({ title, items, t }) {
   );
 }
 
-function RankingBoard({ id, title, legend, rows, meta }) {
+function RankingBoard({ id, title, legend, rows, meta, pageSize = 5 }) {
+  const pager = usePagination(rows, pageSize, id);
   if (!rows.length) return null;
   return (
     <div className="ranking-board" id={id}>
@@ -245,13 +246,14 @@ function RankingBoard({ id, title, legend, rows, meta }) {
         <span className="ranking-legend">{legend}</span>
       </div>
       <ol className="ranking-list">
-        {rows.map((item, idx) => {
+        {pager.pageItems.map((item, idx) => {
+          const rank = pager.startIndex + idx;
           const likes = item.likesCount || 0;
           const shares = item.sharesCount || 0;
           const score = likes + shares;
           return (
-            <li className={`ranking-row${idx < 3 ? ` rank-${idx + 1}` : ''}`} key={item._id}>
-              <span className="ranking-pos" aria-label={`Rank ${idx + 1}`}>{idx + 1}</span>
+            <li className={`ranking-row${rank <= 3 ? ` rank-${rank}` : ''}`} key={item._id}>
+              <span className="ranking-pos" aria-label={`Rank ${rank}`}>{rank}</span>
               <div className="ranking-info">
                 <strong>{item.title}</strong>
                 <span className="ranking-meta">{meta(item)}</span>
@@ -265,6 +267,7 @@ function RankingBoard({ id, title, legend, rows, meta }) {
           );
         })}
       </ol>
+      <Pagination {...pager} label={`${title} pagination`} />
     </div>
   );
 }
@@ -740,14 +743,14 @@ function App() {
       || (b.likesCount || 0) - (a.likesCount || 0)
       || (b.sharesCount || 0) - (a.sharesCount || 0)
       || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
-    .slice(0, 10), [videos]);
+    .slice(0, 30), [videos]);
 
   const communityTopRanking = useMemo(() => [...posts]
     .sort((a, b) => ((b.likesCount || 0) + (b.sharesCount || 0)) - ((a.likesCount || 0) + (a.sharesCount || 0))
       || (b.likesCount || 0) - (a.likesCount || 0)
       || (b.sharesCount || 0) - (a.sharesCount || 0)
       || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
-    .slice(0, 10), [posts]);
+    .slice(0, 30), [posts]);
 
   const programCategories = useMemo(
     () => ['All', ...Array.from(new Set(programs.map((p) => p.category).filter(Boolean)))],

@@ -809,7 +809,7 @@ app.get('/api/videos', async (req, res, next) => {
                (v.likes_count + v.shares_count) AS "score"
           FROM videos v WHERE v.moderation_status = 'approved'
          ORDER BY (v.likes_count + v.shares_count) DESC, v.likes_count DESC, v.shares_count DESC, v.created_at DESC
-         LIMIT 10`)
+         LIMIT 30`)
     ]);
     res.json({ items: result.rows, ranking: ranking.rows });
   } catch (e) { next(e); }
@@ -1000,7 +1000,7 @@ app.get('/api/community/posts', optionalAuth, async (req, res, next) => {
           LEFT JOIN LATERAL (SELECT COUNT(*)::int AS likes FROM post_likes pl WHERE pl.post_id = p.id) l ON TRUE
          WHERE p.moderation_status = 'approved'
          ORDER BY (COALESCE(l.likes, 0) + p.shares_count) DESC, COALESCE(l.likes, 0) DESC, p.shares_count DESC, p.created_at DESC
-         LIMIT 10`)
+         LIMIT 30`)
     ]);
     res.json({ items: result.rows, ranking: ranking.rows });
   } catch (e) { next(e); }
