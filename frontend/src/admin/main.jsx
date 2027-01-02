@@ -1,3 +1,4 @@
+import QuizReview from './QuizReview.jsx';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -53,6 +54,7 @@ const tabs = [
   ['overview', 'Overview & Analytics', LayoutDashboard],
   ['approval_control', 'Approval Control', SlidersHorizontal],
   ['approvals', 'Journal Approvals', ShieldCheck],
+  ['quizzes', 'Science Quizzes', Award],
   ['articles', 'Articles & Issues', FileText],
   ['users', 'Users & Roles', Users],
   ['moderation', 'Moderation & Reports', ShieldAlert],
@@ -832,6 +834,7 @@ function App() {
 
         {tab === 'approval_control' && <ApprovalControlPanel api={api} onChanged={() => loadAll(token)} />}
 
+        {tab === 'quizzes' && <QuizReview api={api} />}
         {tab === 'approvals' && <ApprovalsPanel articles={articles} api={api} onChanged={() => loadAll(token)} />}
 
         {tab === 'site_programs' && <ProgramsPanel api={api} onChanged={() => loadAll(token)} canDelete={user?.role !== 'editor'} />}

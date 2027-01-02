@@ -1,5 +1,6 @@
+import QuizUpload, { blankQuiz, endpoint, validQuiz } from './QuizUpload.jsx';
 import React, { useState, useRef, useEffect } from 'react';
-import { Orbit, Waves, FlaskConical, Leaf, Globe, Cpu, ArrowRight, ArrowLeft, Shuffle, CheckCircle2, RotateCcw, BookOpen, Trophy, XCircle } from 'lucide-react';
+import { Upload, Orbit, Waves, FlaskConical, Leaf, Globe, Cpu, ArrowRight, ArrowLeft, Shuffle, CheckCircle2, RotateCcw, BookOpen, Trophy, XCircle } from 'lucide-react';
 import { subjects, lessons } from './lessons.js';
 import './learn.css';
 
@@ -37,6 +38,22 @@ export default function Learn({ tamil, t }) {
   const [round, setRound] = useState([]);
   const [answers, setAnswers] = useState([]);
   const [index, setIndex] = useState(0);
+  const [draft,setDraft]=useState(blankQuiz);
+  const [editing,setEditing]=useState(false);
+  const [guest,setGuest]=useState(null);
+  const [published,setPublished]=useState(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch(endpoint,{signal:controller.signal}).then(r=>r.ok?r.json():null).then(data=>{
+      if(Array.isArray(data?.items)) setPublished(data.items.filter(row=>validQuiz(row?.quiz)));
+    }).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
+  function playQuiz(quiz,preview=false) {
+    setEditing(false);
+    start(null,quiz.questions);
+    setGuest({quiz,preview});
+  }
   const top = useRef(null);
   const lang = tamil ? 1 : 0;
   const l = (en, ta) => tamil ? ta : en;
@@ -46,7 +63,7 @@ export default function Learn({ tamil, t }) {
   const selected = answers[index];
   const points = answers.filter((a,i) => round[i].answerIndex === a).length;
   const mixed = l('Mixed quiz','கலப்பு வினாடி வினா');
-  const mode = active ? 'question' : round.length ? 'results' : lesson ? 'lesson' : 'library';
+  const mode = editing ? 'upload' : active ? 'question' : round.length ? 'results' : lesson ? 'lesson' : 'library';
   const initial = useRef(true);
   useEffect(() => {
     if (initial.current) { initial.current = false; return; }
@@ -54,6 +71,7 @@ export default function Learn({ tamil, t }) {
     top.current?.scrollIntoView({block:'start',behavior:'instant'});
   }, [mode, index, lesson]);
   function start(item, questions = []) {
+    if (!questions.length || questions !== round) setGuest(null);
     setLesson(item);
     setAnswers([]);
     setIndex(0);
@@ -72,21 +90,32 @@ export default function Learn({ tamil, t }) {
     setIndex(index+1);
   }
   function content(q) {
+    if (q.prompt) return [q.prompt,...q.options,q.explanation];
     return q.en ? q[tamil ? 'ta' : 'en'] : [q.question, ...q.options, q.explanation].map(t);
   }
   const nextLesson = lesson && lessons.find(item => item !== lesson && scores[item.id] == null);
   return <section id="learn-page" className="lab" lang={tamil?'ta':'en'}>
     <div ref={top} tabIndex={-1} className="lab-top">
-      {mode === 'library' ? <>
+      {editing ? <QuizUpload l={l} lang={lang} draft={draft} setDraft={setDraft}
+        online={published!==null} close={()=>setEditing(false)} play={()=>playQuiz(draft,true)}/> : mode === 'library' ? <>
         <header className="lab-hero">
           <Sky/>
           <div>
             <strong className="lab-label"><BookOpen size={16}/> {l('TNSF Science Lab','அறிவியல் ஆய்வகம்')}</strong>
             <h1>{l('Learn & Quiz','கற்றலும் வினாடி வினாவும்')}</h1>
             <p>{l('Explore 12 science concepts and test yourself with 24 questions.','12 அறிவியல் கருத்துகளைக் கற்று 24 கேள்விகளுக்குப் பதிலளியுங்கள்.')}</p>
-            <button className="lab-action" onClick={mix}><Shuffle size={17}/>{mixed} · {l('6 questions','6 கேள்விகள்')}</button>
+            <div className="lab-actions"><button className="lab-action" onClick={mix}><Shuffle size={17}/>{mixed} · {l('6 questions','6 கேள்விகள்')}</button>
+            <button className="lab-action quiz-upload" onClick={()=>setEditing(true)}><Upload size={17}/>{l('Upload quiz','வினாடி வினா பதிவேற்றம்')}</button></div>
           </div>
         </header>
+        {published?.length>0 && <>
+          <h2 className="lab-heading">{l('Community quizzes','சமூக வினாடி வினாக்கள்')}</h2>
+          <div className="lab-grid">{published.map(({id,quiz})=>
+            <button key={id} className="lab-card subject-4" onClick={()=>playQuiz(quiz)}>
+              <span className="lab-label">{quiz.topic}</span><strong>{quiz.title}</strong>
+              <span className="lab-foot">{l('Questions','கேள்விகள்')} · {quiz.questions.length}<ArrowRight size={18}/></span>
+            </button>)}</div>
+        </>}
         <div className="lab-heading">
           <h2>{l('Explore lessons','பாடங்கள்')}</h2>
           <div className="lab-progress"><progress max={lessons.length} value={completed} aria-label={l('Lessons completed','முடித்த பாடங்கள்')}/>{completed} / {lessons.length} {l('completed','முடித்தவை')}</div>
@@ -103,9 +132,9 @@ export default function Learn({ tamil, t }) {
           </button>;
         })}</div>
       </> : <div className="lab-study">
-        <button className="lab-back" onClick={()=>start(null)}><ArrowLeft size={17}/>{l('All lessons','அனைத்துப் பாடங்கள்')}</button>
+        <button className="lab-back" onClick={()=>{if(guest?.preview) setEditing(true);start(null);}}><ArrowLeft size={17}/>{guest?.preview ? l('Back to editor','திருத்துக') : l('All lessons','அனைத்துப் பாடங்கள்')}</button>
         <article className="lab-panel">
-          <span className="lab-label">{lesson ? subjects[lesson.subject][lang] : mixed}</span>
+          <span className="lab-label">{lesson ? subjects[lesson.subject][lang] : guest?.quiz.title || mixed}</span>
           {mode === 'lesson' && <>
             <h2>{lesson.title[lang]}</h2><p>{lesson.body[lang]}</p>
             <button className="lab-action" onClick={()=>start(lesson, lesson.quiz)}>{l('Start quiz','வினாடி வினாவைத் தொடங்கு')}<ArrowRight size={18}/></button>
@@ -128,7 +157,7 @@ export default function Learn({ tamil, t }) {
             <div className="lab-actions">
               <button className="lab-action" onClick={()=>start(lesson,round)}><RotateCcw size={16}/>{l('Try again','மீண்டும் முயல்க')}</button>
               {nextLesson && <button className="lab-back" onClick={()=>{setFilter(-1);start(nextLesson);}}>{l('Next lesson','அடுத்த பாடம்')}<ArrowRight size={17}/></button>}
-              {!lesson && <button className="lab-back" onClick={mix}><Shuffle size={16}/>{l('New quiz','புதிய வினாடி வினா')}</button>}
+              {!lesson && !guest && <button className="lab-back" onClick={mix}><Shuffle size={16}/>{l('New quiz','புதிய வினாடி வினா')}</button>}
             </div>
             <h3>{l('Review answers','விடைகளைப் பார்க்க')}</h3>
             {round.map((q,i)=><div className="lab-review" key={i}>

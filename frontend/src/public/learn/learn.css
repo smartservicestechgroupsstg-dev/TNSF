@@ -68,3 +68,12 @@
   .lab-panel p { font-size:16px; }
   .lab-label { font-size:11px; }
 }
+.lab-hero .quiz-upload { background:#fff; color:#0b435e; }
+.quiz-form fieldset { min-width:0; margin:0; padding:0; border:0; }
+.quiz-form label { display:grid; gap:6px; font-weight:600; margin:14px 0; }
+.quiz-form :is(input,textarea,select) { width:100%; min-width:0; max-width:100%; font-weight:400; padding:10px; border:1px solid #94abba; border-radius:7px; background:white; color:#123253; }
+.quiz-form .quiz-question, .quiz-import { padding:15px; background:#f2f7fb; border:1px solid #d4e2ec; border-radius:10px; margin-top:20px; }
+.quiz-form legend { font-weight:750; color:#066557; }
+.quiz-form [role=alert] { color:#962719; }
+.quiz-form .lab-actions { gap:20px; }
+.lab-card, .lab-study { overflow-wrap:anywhere; }
