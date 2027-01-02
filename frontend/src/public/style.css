@@ -487,3 +487,21 @@ a.ticker-item:hover, a.ticker-item:focus-visible { color: #ffd699; text-decorati
   .ticker-clone { display: none; }
   .loading-spinner, .kpi-skeleton { animation: none; }
 }
+
+.science-filters .filter-chip { padding-inline: 10px; }
+.science-research {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+}
+.science-research .filter-chip { flex: none; }
+.science-research .search-box { width: 230px; min-width: 0; height: 36px; padding: 0 10px; }
+.science-research .search-box input { width: 100%; min-width: 0; padding: 0; line-height: 1.5; }
+.science-research .search-box svg { flex: none; }
+.science-research .search-box:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 480px) {
+  .science-research { width: 100%; gap: 8px; }
+  .science-research .search-box { flex: 1; }
+}

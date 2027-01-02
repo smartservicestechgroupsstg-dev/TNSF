@@ -1611,16 +1611,6 @@ function App() {
                 <h2>{t("Scientific Disciplines, Research Overview & Verified Updates")}</h2>
                 <p className="muted">{t("Live science news is fetched on the server from NASA, ScienceDaily, Phys.org, Nature and WHO with caching and timeouts. Each item shows its publisher, date and original source link. If a source is offline, existing items stay and empty sections show a clean message.")}</p>
               </div>
-              <div className="search-box">
-                <Search size={16} />
-                <input
-                  type="search"
-                  value={feedQuery}
-                  onChange={(e) => setFeedQuery(e.target.value)}
-                  placeholder={t("Filter science updates...")}
-                  aria-label={t("Filter science updates")}
-                />
-              </div>
             </div>
 
             <div className="grid-2" style={{ marginBottom: 20 }}>
@@ -1652,17 +1642,35 @@ function App() {
               </div>
             </div>
 
-            <div className="filter-bar">
-              {['All', 'Space & Astronomy', 'AI & Technology', 'Physics', 'Chemistry', 'Biology', 'Environment', 'Experiments', 'Research'].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  className={feedCategory === cat ? 'filter-chip active' : 'filter-chip'}
-                  onClick={() => setFeedCategory(cat)}
-                >
-                  {t(cat)}
-                </button>
-              ))}
+            <div className="filter-bar science-filters">
+              {['All', 'Space & Astronomy', 'AI & Technology', 'Physics', 'Chemistry', 'Biology', 'Environment', 'Experiments', 'Research'].map((cat) => {
+                const chip = (
+                  <button
+                    key={cat}
+                    type="button"
+                    className={feedCategory === cat ? 'filter-chip active' : 'filter-chip'}
+                    onClick={() => setFeedCategory(cat)}
+                  >
+                    {t(cat)}
+                  </button>
+                );
+                if (cat !== 'Research') return chip;
+                return (
+                  <div key={cat} className="science-research">
+                    {chip}
+                    <div className="search-box">
+                      <Search size={16} aria-hidden="true" />
+                      <input
+                        type="search"
+                        value={feedQuery}
+                        onChange={(e) => setFeedQuery(e.target.value)}
+                        placeholder={t("Filter science updates...")}
+                        aria-label={t("Filter science updates")}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             <div className="grid-3">
