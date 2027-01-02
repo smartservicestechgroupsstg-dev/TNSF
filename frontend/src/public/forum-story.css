@@ -1,0 +1,48 @@
+.forum-story { --ink: #103d51; --sea: #096964; color: var(--ink); }
+.forum-story :is(h1,h2,h3,p,ul,ol) { margin: 0; }
+.forum-story :is(h1,h2) { font-family: Georgia, 'Times New Roman', serif; line-height: 1.12; letter-spacing: -.035em; }
+.forum-story h1 { font-size: clamp(35px,4.6vw,62px); }
+.forum-story h2 { font-size: clamp(29px,3vw,38px); }
+.forum-story h3 { font-size: 18px; line-height: 1.35; margin: 8px 0; }
+.fs-opening,.fs-local,.fs-body { padding: clamp(28px,4vw,52px) var(--page-pad); }
+.fs-opening,.fs-local { display: grid; gap: 6%; align-items: center; }
+.fs-opening { grid-template-columns: 2.3fr 1fr; background: #faf7ee; border-bottom: 1px solid #e3e0d8; }
+.fs-art { width: 100%; max-width: 355px; justify-self: center; }
+.forum-story .fs-kicker { color: var(--sea); font-weight: 700; display: flex; align-items: center; gap: 7px; font-size: 15px; margin-bottom: 10px; }
+.forum-story .fs-summary { margin: 14px 0 22px; max-width: 70ch; font-size: 17px; }
+.fs-motto { padding-left: 18px; border-left: 4px solid #d89024; }
+.fs-motto strong { text-transform: uppercase; font-size: 12px; letter-spacing: .14em; color: #80510b; }
+.fs-motto p { font-size: 15px; color: #425963; }
+.fs-motto .tamil { color: var(--ink); font-weight: 600; margin: 4px 0; line-height: 1.8; }
+.fs-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fs-heading a { display: inline-flex; align-items: center; gap: 6px; color: var(--sea); font-size: 14px; font-weight: 600; }
+.fs-heading a:hover,.fs-local a:hover strong { text-decoration: underline; }
+.forum-story :is(.fs-line,.fs-goals) { display: grid; grid-template-columns: repeat(3,1fr); list-style: none; padding: 0; margin-top: 24px; }
+.fs-body li { padding-right: 32px; min-width: 0; }
+.fs-body li p { font-size: 15px; color: #445b68; }
+.forum-story .fs-line { margin-bottom: 38px; padding-bottom: 34px; border-bottom: 1px solid #d4e1df; }
+.fs-line li { position: relative; }
+.fs-line li:not(:last-child)::after { content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: #abcfc9; }
+.fs-line b { color: var(--sea); font-size: 24px; }
+.fs-line b::before { content: ''; position: relative; z-index: 1; display: block; width: 12px; height: 12px; border: 3px solid var(--sea); border-radius: 50%; background: white; margin-bottom: 12px; }
+.fs-line li:last-child b::before { background: #ffcc70; }
+.fs-goals svg { color: var(--sea); }
+.fs-local { color: white; background: #0a3547; grid-template-columns: 4fr 6fr; }
+.fs-local .fs-kicker,.fs-local svg { color: #ffcf78; }
+.fs-local h2 { font-size: clamp(32px,3.6vw,48px); margin-bottom: 14px; }
+.fs-local p { color: #e1eff1; }
+.fs-local a { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; padding: 16px 0; color: #d5e6eb; font-size: 14px; text-decoration: none; }
+.fs-local strong { color: white; display: block; font-size: 17px; }
+.fs-local a+a { border-top: 1px solid #416271; }
+@media(max-width: 800px) {
+  .fs-opening,.fs-local { grid-template-columns: 1fr; gap: 14px; }
+  .fs-art { display: none; }
+  .forum-story :is(.fs-line,.fs-goals) { grid-template-columns: 1fr; }
+  .fs-body li { padding: 0 0 22px 34px; }
+  .fs-body li:last-child { padding-bottom: 0; }
+  .fs-line b::before { position: absolute; left: 0; top: 9px; }
+  .fs-line li:not(:last-child)::after { left: 8px; width: 2px; height: 100%; top: 10px; }
+  .fs-goals li { position: relative; padding-left: 44px; }
+  .fs-goals svg { position: absolute; left: 0; top: 0; }
+  .fs-goals h3 { margin-top: 0; }
+}

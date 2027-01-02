@@ -40,6 +40,7 @@ import {
   X,
 } from 'lucide-react';
 import './style.css';
+import ForumStory from './ForumStory.jsx';
 import { ACADEMY_PATH, isAnuAcademy } from '../academy.js';
 import Bookshop from '../shop/Bookshop.jsx';
 import AcademyPage from './AcademyPage.jsx';
@@ -1321,24 +1322,7 @@ function App() {
 
         {activeView === 'all' && (
           <>
-            <section className="section" aria-labelledby="tnsf-introduction">
-              <div style={{ maxWidth: '82ch', lineHeight: 1.65 }}>
-                <h1 id="tnsf-introduction" style={{ color: 'var(--navy)', fontSize: 'clamp(24px, 3vw, 32px)', lineHeight: 1.25, margin: 0 }}>
-                  Tamil Nadu Science Forum (TNSF)
-                </h1>
-                <p style={{ margin: '10px 0 0' }}>
-                  Founded in 1980, the Tamil Nadu Science Forum is a volunteer movement that brings science into schools and communities across Tamil Nadu. Its volunteers helped adults learn to read and write through the Arivoli literacy campaign. Today, magazines such as <em>Thulir</em> in Tamil and <em>Jantar Mantar</em> in English encourage young readers to ask questions and explore the science behind everyday experiences.
-                </p>
-                <section aria-labelledby="coimbatore-introduction" style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid var(--border)' }}>
-                  <h2 id="coimbatore-introduction" style={{ color: 'var(--navy)', fontSize: 'clamp(22px, 2.5vw, 26px)', lineHeight: 1.3, margin: 0 }}>
-                    TNSF Coimbatore
-                  </h2>
-                  <p style={{ margin: '10px 0 0' }}>
-                    This district website helps students, teachers and families in Coimbatore find ways to take part in science activities. Students can explore the Thulir Talent Test and science quizzes, or investigate a local question for the Children’s Science Congress. Teachers can find programme details and browse student projects for classroom ideas.
-                  </p>
-                </section>
-              </div>
-            </section>
+            <ForumStory />
 
             {/* ABOUT, SUBCOMMITTEES, LEADERSHIP & DISTRICT SECRETARIES */}
             <section id="about" className="section">
