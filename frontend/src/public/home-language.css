@@ -2,18 +2,21 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  min-width: 106px;
-  padding: 5px 12px;
+  gap: 5px;
+  min-width: 82px;
+  min-height: 26px;
+  padding: 4px 5px;
   border: 0;
-  border-radius: 7px;
-  background: #ffcf78;
-  color: #072a42;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: 2px;
+  background: var(--saffron);
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 800;
 }
-.home-language:hover { background: #ffdf9f; }
+.home-language[lang="en"] { text-transform: uppercase; letter-spacing: .04em; }
+.home-language svg { width: 14px; height: 14px; }
+.home-language:hover { background: #ae5400; }
 .home-language:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .page[lang="ta"] { overflow-wrap: anywhere; line-height: 1.8; }
 .page[lang="ta"] .forum-story :is(h1,h2,h3),
