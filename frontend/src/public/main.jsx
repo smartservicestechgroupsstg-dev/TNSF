@@ -321,7 +321,7 @@ function App() {
   const [newPost, setNewPost] = useState({ title: '', body: '', topic: 'General Science' });
   const [postFeedback, setPostFeedback] = useState('');
   const [commentDrafts, setCommentDrafts] = useState({});
-  const [expandedComments, setExpandedComments] = useState({});
+  const [commentsModalPostId, setCommentsModalPostId] = useState(null);
   const [shareFeedback, setShareFeedback] = useState({});
   const [likePending, setLikePending] = useState({});
   const highlightedPostRef = useRef('');
@@ -792,6 +792,22 @@ function App() {
   const pagedLiveSessions = usePagination(liveSessions, 4);
   const pagedContests = usePagination(contests, 4);
   const pagedAcademy = usePagination(academyProfiles, 2);
+  const commentsModalPost = posts.find((post) => post._id === commentsModalPostId) || null;
+
+  useEffect(() => {
+    if (!commentsModalPostId) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') setCommentsModalPostId(null);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    document.getElementById('comments-modal-close')?.focus();
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [commentsModalPostId]);
 
   useEffect(() => {
     if (activeView !== 'community') return undefined;
@@ -978,7 +994,7 @@ function App() {
   }
 
   function toggleComments(postId) {
-    setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
+    setCommentsModalPostId((prev) => (prev === postId ? null : postId));
   }
 
   async function addPostComment(e, postId) {
@@ -1000,7 +1016,6 @@ function App() {
       setPosts((prev) => prev.map((post) => (post._id === postId
         ? { ...post, comments: [...(post.comments || []), data.comment] }
         : post)));
-      setExpandedComments((prev) => ({ ...prev, [postId]: true }));
     } else {
       await loadAllData(articleQuery);
     }
@@ -1910,7 +1925,7 @@ function App() {
               ) : pagedPosts.pageItems.map((post) => {
                 const draft = commentDrafts[post._id] || { authorName: '', body: '' };
                 const comments = Array.isArray(post.comments) ? post.comments : [];
-                const commentsOpen = Boolean(expandedComments[post._id]);
+                const commentsOpen = commentsModalPostId === post._id;
                 return (
                   <article className="card" id={`post-${post._id}`} key={post._id}>
                     <div className="row-actions">
@@ -1940,8 +1955,9 @@ function App() {
                       <button
                         type="button"
                         className={`chip-btn${commentsOpen ? ' active' : ''}`}
+                        aria-haspopup="dialog"
                         aria-expanded={commentsOpen}
-                        aria-controls={`post-comments-${post._id}`}
+                        aria-controls={commentsOpen ? 'comments-modal' : undefined}
                         onClick={() => toggleComments(post._id)}
                       >
                         <MessageSquare size={13} /> Comments ({comments.length})
@@ -1966,27 +1982,59 @@ function App() {
                     </form>) : (
               <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openMemberLogin}>Sign in to comment</button>
             )}
-                    {commentsOpen && (
-                      <div className="post-comments" id={`post-comments-${post._id}`}>
-                        {comments.length === 0 ? (
-                          <p className="muted">No comments yet. Be the first to comment.</p>
-                        ) : comments.map((c, index) => (
-                          <div className="post-comment" key={c.id || c._id || `${c.authorName || 'member'}-${index}`}>
-                            <div className="post-comment-meta">
-                              <strong>{c.authorName}</strong>
-                              {c.authorRole ? <span className="tag">{c.authorRole}</span> : null}
-                              <span className="muted">· {formatDate(c.createdAt)}</span>
-                            </div>
-                            <p>{c.body}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </article>
                 );
               })}
             </div>
             <Pagination {...pagedPosts} label="Community posts pagination" />
+
+            {commentsModalPost && (
+              <div
+                className="modal-backdrop comments-modal-backdrop"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) setCommentsModalPostId(null);
+                }}
+              >
+                <div
+                  className="modal-card comments-modal"
+                  id="comments-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="comments-modal-title"
+                >
+                  <div className="comments-modal-head">
+                    <div>
+                      <p className="eyebrow">COMMUNITY DISCUSSION</p>
+                      <h3 id="comments-modal-title">Comments ({(commentsModalPost.comments || []).length})</h3>
+                      <p className="comments-modal-post-title">{commentsModalPost.title}</p>
+                    </div>
+                    <button
+                      type="button"
+                      id="comments-modal-close"
+                      className="comments-modal-close"
+                      aria-label="Close comments"
+                      onClick={() => setCommentsModalPostId(null)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  <div className="comments-modal-body" tabIndex={0}>
+                    {(commentsModalPost.comments || []).length === 0 ? (
+                      <p className="muted comments-empty">No comments yet. Be the first to comment.</p>
+                    ) : (commentsModalPost.comments || []).map((c, index) => (
+                      <div className="post-comment" key={c.id || c._id || `${c.authorName || 'member'}-${index}`}>
+                        <div className="post-comment-meta">
+                          <strong>{c.authorName}</strong>
+                          {c.authorRole ? <span className="tag">{c.authorRole}</span> : null}
+                          <span className="muted">· {formatDate(c.createdAt)}</span>
+                        </div>
+                        <p>{c.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         )}
 
