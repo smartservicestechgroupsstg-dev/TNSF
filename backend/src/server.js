@@ -960,7 +960,7 @@ app.post('/api/videos/:id/like', requireAuth, async (req, res, next) => {
     res.json({likedByMe:true,likesCount:current.rows[0].likesCount});
   } catch (e) { next(e); }
 });
-app.post('/api/videos/:id/share', rateLimit({windowMs:60000,limit:20}), async (req, res, next) => {
+app.post('/api/videos/:id/share', requireAuth, rateLimit({windowMs:60000,limit:20}), async (req, res, next) => {
   try {
     const result = await query(`UPDATE videos SET shares_count=shares_count+1,updated_at=NOW()
       WHERE id=$1 AND moderation_status='approved' RETURNING shares_count AS "sharesCount"`,[req.params.id]);

@@ -60,7 +60,8 @@ export default function VideoActions({video, link, api, request, copy, signedIn,
       }
       setFeedback(shared ? l('Shared.','பகிரப்பட்டது.') : l('Video link copied.','காணொளி இணைப்பு நகலெடுக்கப்பட்டது.'));
       try {
-        const res=await fetch(endpoint+'/share',{method:'POST'});
+        if (!signedIn) return;
+        const res=await request(endpoint+'/share',{method:'POST'});
         if (res.ok) {
           const data=await res.json();
           if (Number.isInteger(data.sharesCount)) update('share',{sharesCount:data.sharesCount});
