@@ -1,6 +1,6 @@
 # TNSF publication catalogue
 
-[Books](https://tnsf.pages.dev/shop) and [magazines](https://tnsf.pages.dev/shop#magazines) link directly to the corresponding official product pages. The prices and stock notices come from the state store. Subscription plans link to the [state subscriptions page](https://tnsf.co.in/magazines-subscriptions/). Coimbatore collects no orders, payments or delivery details. Its Pages Function only serves public articles.
+[Books](https://tnsfcoimbatore.pages.dev/shop) and [magazines](https://tnsfcoimbatore.pages.dev/shop#magazines) link directly to the corresponding official product pages. The prices and stock notices come from the state store. Subscription plans link to the [state subscriptions page](https://tnsf.co.in/magazines-subscriptions/). Coimbatore collects no orders, payments or delivery details. Its Pages Function only serves public articles.
 
 ## Automatic refresh
 

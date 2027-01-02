@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { onRequest } from '../functions/api/store/[[path]].js';
 
 const request = (path, method = 'GET') => onRequest({
-  request: new Request('https://tnsf.pages.dev/api/store/' + path, { method }),
+  request: new Request('https://tnsfcoimbatore.pages.dev/api/store/' + path, { method }),
 });
 
 test('Removed commerce endpoints never create orders or contact a payment provider', async t => {
@@ -19,7 +19,7 @@ test('Removed commerce endpoints never create orders or contact a payment provid
 test('The free reading section still serves public articles', async t => {
   const article = { title: 'Science', slug: 'science', authors: [{ name: 'Editor', email: 'private@example.org' }] };
   t.mock.method(globalThis, 'fetch', async url => {
-    assert.ok(url.startsWith('https://tnsf-api.sstgtech.workers.dev/api/articles'));
+    assert.ok(url.startsWith('https://tnsf-api.tnsfcoimbatore.workers.dev/api/articles'));
     return Response.json(url.endsWith('/science') ? { article } : { items: [article] });
   });
   const listing = await (await request('articles')).json();

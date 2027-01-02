@@ -1,6 +1,6 @@
 // Only public, read-only article resources are served here. All shopping
 // links go straight to the state store.
-const api = 'https://tnsf-api.sstgtech.workers.dev/api/articles';
+const api = 'https://tnsf-api.tnsfcoimbatore.workers.dev/api/articles';
 
 export async function handleStore(request) {
   const { pathname, searchParams } = new URL(request.url);

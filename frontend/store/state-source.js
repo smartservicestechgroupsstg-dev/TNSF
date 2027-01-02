@@ -126,7 +126,7 @@ export function normalizeCatalogue(rows, html) {
 async function get(url, accept, limit) {
   const response = await fetch(url, {
     redirect: 'error', signal: AbortSignal.timeout(15000),
-    headers: { Accept: accept, 'User-Agent': 'TNSF-Coimbatore-Catalogue/1.0 (+https://tnsf.pages.dev/shop)' },
+    headers: { Accept: accept, 'User-Agent': 'TNSF-Coimbatore-Catalogue/1.0 (+https://tnsfcoimbatore.pages.dev/shop)' },
   });
   requireValid(response.ok && response.headers.get('content-type')?.includes(accept), 'Unexpected TNSF response ' + response.status);
   requireValid(Number(response.headers.get('content-length') || 0) <= limit, 'Large source response');
