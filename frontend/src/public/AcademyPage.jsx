@@ -2,10 +2,10 @@ import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useState } from 'react';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Clock,
-  Image as ImageIcon, Landmark, MapPin, MonitorPlay, Phone,
+  Landmark, MapPin, MonitorPlay, Phone,
 } from 'lucide-react';
 import { ACADEMY_NAME } from '../academy.js';
-import { contacts, copy, directions, poster, report, sundayEnd } from './data/academy.js';
+import { contacts, copy, directions, report, sundayEnd } from './data/academy.js';
 import './academy.css';
 
 function Call({ number = contacts[0], label, className }) {
@@ -79,9 +79,6 @@ export default function AcademyPage({ profile, onOpportunities, lang = 'en' }) {
         <section id="class-schedule" tabIndex={-1} aria-labelledby="ak-schedule">
           <div className="ak-heading">
             <h2 id="ak-schedule">{t.schedule}</h2>
-            <a href={poster} target="_blank" rel="noopener noreferrer">
-              <ImageIcon size={17} aria-hidden="true" /> {t.poster} <ArrowUpRight size={16} aria-hidden="true" />
-            </a>
           </div>
           <div className="ak-classes">
             <article>
@@ -105,9 +102,6 @@ export default function AcademyPage({ profile, onOpportunities, lang = 'en' }) {
         </section>
 
         <section className="ak-programme">
-          <a href={poster} target="_blank" rel="noopener noreferrer">
-            <img src={poster} width="1075" height="976" alt={t.posterAlt} loading="lazy" />
-          </a>
           <div>
             <h2>{t.features}</h2>
             <p>{t.partnership}</p>

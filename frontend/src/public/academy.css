@@ -88,11 +88,7 @@
   margin-top: auto; padding-top: 10px; color: var(--accent); font-size: 15px;
 }
 .ak-page small { color: var(--muted); font-size: 13px; font-weight: 500; margin-top: 14px; }
-.ak-content .ak-programme {
-  display: grid; align-items: center; grid-template-columns: 32% 1fr;
-  gap: clamp(30px, 5vw, 80px); border-top: 1px solid var(--border);
-}
-.ak-programme img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.ak-content .ak-programme { border-top: 1px solid var(--border); }
 .ak-programme p, .ak-profile p { margin: 15px 0; max-width: 66ch; color: #425866; }
 .ak-programme ul { list-style: none; padding: 0; margin: 20px 0; }
 .ak-programme li { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0; }
@@ -145,8 +141,6 @@
   .ak-tools > span::before { width: 20px; }
 }
 @media (max-width: 620px) {
-  .ak-content .ak-programme { grid-template-columns: 1fr; gap: 20px; }
-  .ak-programme > a { order: 1; max-width: 380px; }
   .ak-actions .btn { font-size: 13px; padding-inline: 10px; }
   .ak-classes article { padding: 18px; }
   .ak-page[lang="ta"] .ak-intro p { font-size: 15px; }
