@@ -1069,7 +1069,7 @@ function App() {
             <img className="brand-logo" src="/tnsf-logo.png" alt="Tamil Nadu Science Forum logo" />
             <span>
               <b>TNSF COIMBATORE</b>
-              <small>{OFFICIAL_TNSF.taglineEn}</small>
+              {activeView !== 'all' && <small>{OFFICIAL_TNSF.taglineEn}</small>}
               <small className="brand-tamil tamil" lang="ta">{OFFICIAL_TNSF.taglineTa}</small>
             </span>
           </button>
@@ -1155,7 +1155,7 @@ function App() {
           <section className="hero">
             <div>
               <p className="eyebrow tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.nameEn}</p>
-              <h1>Science for the People.<br /><em>Inquiry, Research &amp; Learning.</em></h1>
+              <h1>{activeView === 'science' && <>{OFFICIAL_TNSF.taglineEn}.<br /></>}<em>Inquiry, Research &amp; Learning.</em></h1>
               <p className="lead">
                 Coimbatore district science education project, open-access articles, science dashboard, live science feed, exams &amp; opportunities, journals, community discussions, live webinars, short science videos, and video contests.
               </p>
