@@ -31,7 +31,6 @@ import {
   Phone,
   Search,
   Share2,
-  Sparkles,
   Trophy,
   Tv,
   Upload,
@@ -53,10 +52,10 @@ import {
   MAGAZINES,
   OFFICIAL_TNSF,
   ROLE_CAPABILITIES,
-  SCIENCE_QUIZ_QUESTIONS,
   SUBCOMMITTEES,
 } from './data/tnsfReference.js';
 
+const Learn = React.lazy(() => import('./learn/Learn.jsx'));
 const API = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 const ASSET_BASE = API.replace(/\/api$/, '');
 const ARTICLE_PATH = /^\/article\/([^/]+)\/?$/;
@@ -414,9 +413,6 @@ function App() {
   const [pressCategory, setPressCategory] = useState('All');
   const [pressQuery, setPressQuery] = useState('');
   const [selectedPressSlug, setSelectedPressSlug] = useState(null);
-
-  // Interactive Quiz state (Education through Entertainment)
-  const [quizAnswers, setQuizAnswers] = useState({});
 
   async function safeJson(res) {
     const txt = await res.text();
@@ -2139,17 +2135,18 @@ function App() {
           </section>
         )}
 
-        {/* PHASE 10 & 11: TNSF LIVE (separate page) & LEARN/QUIZ (separate page) */}
-        {(activeView === 'live' || activeView === 'learn') && (
-          <section className="section section-alt" id={activeView === 'live' ? 'live-page' : 'learn-page'}>
+        {activeView === 'learn' && (
+          <React.Suspense fallback={<LoadingNotice label={t("Learn & Quiz")} />}>
+            <Learn tamil={tamil} t={t} />
+          </React.Suspense>
+        )}
+
+        {activeView === 'live' && (
+          <section className="section section-alt" id="live-page">
             <div className="section-head">
               <div>
-                <p className="eyebrow">
-                  {activeView === 'live' ? t('TNSF LIVE WEBINARS & SESSIONS') : t('EDUCATION THROUGH ENTERTAINMENT')}
-                </p>
-                <h2>
-                  {activeView === 'live' ? t('TNSF Live Sessions & Registration') : t('Learn & Interactive Science Quiz')}
-                </h2>
+                <p className="eyebrow">{t('TNSF LIVE WEBINARS & SESSIONS')}</p>
+                <h2>{t('TNSF Live Sessions & Registration')}</h2>
               </div>
             </div>
 
@@ -2196,40 +2193,6 @@ function App() {
               </div>
               )}
 
-              {activeView === 'learn' && (
-              <div className="card">
-                <span className="tag"><Sparkles size={12} /> {t("EDUCATION THROUGH ENTERTAINMENT")}</span>
-                <h3>{t("Interactive Science Concept Quiz")}</h3>
-                {SCIENCE_QUIZ_QUESTIONS.map((q) => {
-                  const chosen = quizAnswers[q.id];
-                  const answered = typeof chosen === 'number';
-                  const correct = chosen === q.answerIndex;
-                  return (
-                    <div key={q.id} style={{ padding: '10px 0', borderBottom: '1px solid #eef2f6' }}>
-                      <span className="tag">{t(q.topic)}</span>
-                      <p><strong>{t(q.question)}</strong></p>
-                      <div className="row-actions">
-                        {q.options.map((opt, idx) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            className={chosen === idx ? 'filter-chip active' : 'filter-chip'}
-                            onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }))}
-                          >
-                            {t(opt)}
-                          </button>
-                        ))}
-                      </div>
-                      {answered && (
-                        <p className={correct ? 'ok-msg' : 'alert-msg'}>
-                          {correct ? t('Correct! ') : t('Not quite. ')}{t(q.explanation)}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              )}
             </div>
           </section>
         )}
