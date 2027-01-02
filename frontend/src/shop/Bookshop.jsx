@@ -83,7 +83,17 @@ export default function Bookshop({ articles }) {
   if (sort === 'price') list.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
   if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
   const page = usePagination(list, 12, JSON.stringify([section, language, query, sort, budget]));
-  const stories = [...readings, ...(reads?.length ? reads : articles)].filter(a => a.slug && matches([a.title, a.category, a.abstract].join(' ')));
+  const allStories = [...readings, ...(reads?.length ? reads : articles)].filter(a => a.slug);
+  const stories = allStories.filter(a => matches([a.title, a.category, a.abstract].join(' ')));
+
+  if (free && sort) {
+    const compare = new Intl.Collator('en-IN', { numeric: true, sensitivity: 'base' }).compare;
+    stories.sort((a, b) => {
+      const title = compare(a.title, b.title);
+      if (sort === 'category') return compare(a.category || 'Science', b.category || 'Science') || title;
+      return sort === 'descending' ? -title : title;
+    });
+  }
 
   const reading = readings.find(item => item.slug === read);
   if (reading) return <section className="shop">
@@ -115,10 +125,15 @@ export default function Bookshop({ articles }) {
       <div className="shop-tools">
         <h2>{free ? 'Free articles' : magazines ? 'Magazines & subscriptions' : 'Printed books'}</h2>
         <label className="shop-search"><Search size={18} />
-          <input type="search" value={query} aria-label="Search titles" onChange={e => setQuery(e.target.value)}
+          <input type="search" value={query} aria-label={free ? 'Search articles' : 'Search titles'} onChange={e => setQuery(e.target.value)}
             placeholder={free ? 'Search articles' : magazines ? 'Search magazines' : 'Search books in Tamil or English'} />
         </label>
-        {!free && <>
+        {free ? <select aria-label="Sort articles" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="">Featured</option>
+          <option value="title">Title A–Z</option>
+          <option value="descending">Title Z–A</option>
+          <option value="category">Category A–Z</option>
+        </select> : <>
           <select aria-label="Language" value={language} onChange={e => setLanguage(e.target.value)}>
             <option value="">Language</option><option>Tamil</option><option>English</option>
             {products.some(p => p.language === 'Unspecified') && <option>Unspecified</option>}
@@ -132,7 +147,11 @@ export default function Bookshop({ articles }) {
           </select>
         </>}
       </div>
-      {!free && <div className="shop-origin">
+      {free ? <div className="shop-origin">
+        <strong aria-live="polite" aria-atomic="true">
+          {stories.length}{query.trim() && ` of ${allStories.length}`} {allStories.length === 1 ? 'article' : 'articles'}
+        </strong>
+      </div> : <div className="shop-origin">
         <strong aria-live="polite">{list.length} {magazines ? (list.length === 1 ? 'magazine' : 'magazines') : (list.length === 1 ? 'book' : 'books')}</strong>
         <span><a href={magazines ? statePlansUrl : 'https://tnsf.co.in/publications/'}>{magazines ? 'All subscription plans' : 'TNSF publications'} ↗</a> · Updated {dateLabel(updated)}</span>
       </div>}
