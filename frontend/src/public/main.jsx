@@ -272,6 +272,44 @@ function RankingBoard({ t, id, title, legend, rows, meta, pageSize = 5 }) {
   );
 }
 
+function IssueReader({ issue, t, tamil }) {
+  const dialog = useRef(null);
+  const titleId = React.useId();
+  const title = t(issue.title);
+  const pdf = assetUrl(issue.pdfUrl?.trim());
+  const hasPdf = /^(https?:\/\/|\/(?!\/))/i.test(pdf);
+  const read = t('Read');
+
+  if (hasPdf) {
+    return (
+      <a className="chip-btn" href={pdf} target="_blank" rel="noopener noreferrer"
+        aria-label={`${read} – ${title} (PDF)`}>
+        {read} <ExternalLink size={13} aria-hidden="true" />
+      </a>
+    );
+  }
+
+  const details = tamil ? 'இதழ் விவரங்கள்' : 'Issue details';
+  return (
+    <>
+      <button type="button" className="chip-btn" aria-haspopup="dialog"
+        aria-label={`${read} – ${details} – ${title}`} onClick={() => dialog.current.showModal()}>
+        {read} <BookOpen size={13} aria-hidden="true" />
+      </button>
+      <dialog ref={dialog} className="modal-card" aria-labelledby={titleId}>
+        <span className="tag">{details}</span>
+        <h2 id={titleId}>{title}</h2>
+        <p>{t('Year:')} {issue.year} · {t(issue.magazine || 'TNSF')} {t('· Vol')} {issue.volume}{t(', Issue')} {issue.issueNumber}</p>
+        {issue.description && <p>{t(issue.description)}</p>}
+        <p className="muted">{tamil ? 'இந்த இதழின் முழு PDF இன்னும் கிடைக்கவில்லை.' : 'The full PDF for this issue is not available yet.'}</p>
+        <form method="dialog" style={{ marginTop: 16 }}>
+          <button className="chip-btn" type="submit">{t('Close')}</button>
+        </form>
+      </dialog>
+    </>
+  );
+}
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeView, setActiveView] = useState(getViewFromUrl);
@@ -1590,7 +1628,7 @@ function App() {
                         <p>{t(iss.description || `Year ${iss.year}`)}</p>
                         <div className="card-foot">
                           <span>{t("Year:")} {iss.year}</span>
-                          {iss.pdfUrl ? <a href={iss.pdfUrl} target="_blank" rel="noopener noreferrer">PDF <ExternalLink size={13} /></a> : null}
+                          <IssueReader issue={iss} t={t} tamil={tamil} />
                         </div>
                       </div>
                     ))}
