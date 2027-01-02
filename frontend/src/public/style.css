@@ -316,6 +316,13 @@ a.ticker-item:hover, a.ticker-item:focus-visible { color: #ffd699; text-decorati
   color: var(--navy); display: grid; place-items: center; font-size: 22px; font-weight: 800;
 }
 .member-role { font-size: 13px; color: var(--saffron); font-weight: 700; margin: 0; }
+.member-phone { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--navy); font-weight: 600; text-decoration: none; }
+.member-phone:hover { text-decoration: underline; }
+.member-group + .member-group { margin-top: 26px; }
+.member-group-title {
+  font-size: 20px; color: var(--navy); margin: 0 0 14px; padding-bottom: 8px;
+  border-bottom: 2px solid var(--border);
+}
 
 /* Shared content cards */
 .card-cover { width: 100%; height: 170px; object-fit: cover; border-radius: 2px; border: 1px solid var(--border); }

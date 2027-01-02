@@ -166,6 +166,47 @@ function LoadingNotice({ label = 'Loading…' }) {
   );
 }
 
+function MemberCard({ member: m }) {
+  const phoneHref = m.phone ? `tel:${String(m.phone).replace(/[^\d+]/g, '')}` : '';
+  return (
+    <article className="card member-card">
+      {m.photoUrl ? (
+        <img className="member-photo" src={assetUrl(m.photoUrl)} alt={m.name} loading="lazy" />
+      ) : (
+        <span className="member-avatar" aria-hidden="true">{String(m.name || 'T').slice(0, 1).toUpperCase()}</span>
+      )}
+      <h3>{m.name}</h3>
+      {m.designation && <p className="member-role">{m.designation}</p>}
+      <span className="tag"><MapPin size={11} /> {m.district || 'Tamil Nadu'}</span>
+      {m.phone && (
+        <a className="member-phone" href={phoneHref}><Phone size={13} /> {m.phone}</a>
+      )}
+      {m.bio && <p>{m.bio}</p>}
+      {(m.profileUrl || m.email) && (
+        <div className="card-foot">
+          <span>{m.email || 'TNSF Member'}</span>
+          {m.profileUrl && (
+            <a href={m.profileUrl} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={12} /></a>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function MemberGroup({ title, items }) {
+  const pager = usePagination(items, 8, `${title}|${items.length}`);
+  return (
+    <div className="member-group">
+      <h3 className="member-group-title">{title}</h3>
+      <div className="grid-4">
+        {pager.pageItems.map((m) => <MemberCard key={m._id} member={m} />)}
+      </div>
+      <Pagination {...pager} label={`${title} pagination`} />
+    </div>
+  );
+}
+
 function ContestEntries({ contestId, entries, canVote, onVote }) {
   const pager = usePagination(entries, 5, `${contestId}|${entries.length}`);
   if (!entries.length) return <p className="muted">No contest video entries yet.</p>;
@@ -688,7 +729,24 @@ function App() {
   const pagedArticles = usePagination(articles, 9, articleQuery);
   const pagedIssues = usePagination(issues, 6);
   const pagedTimeline = usePagination(timeline, 6);
-  const pagedMembers = usePagination(members, 8);
+  const memberGroups = useMemo(() => {
+    const preferred = ['TNSF State Office Bearers', 'Coimbatore District Office Bearers'];
+    const groups = new Map();
+    for (const m of members) {
+      const label = String(m.category || '').trim() || 'TNSF State Office & Centre';
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(m);
+    }
+    const ordered = [];
+    for (const label of preferred) {
+      if (groups.has(label)) {
+        ordered.push({ title: label, items: groups.get(label) });
+        groups.delete(label);
+      }
+    }
+    for (const [title, items] of groups) ordered.push({ title, items });
+    return ordered;
+  }, [members]);
   const pagedNotifications = usePagination(notifications, 6);
   const pagedLiveSessions = usePagination(liveSessions, 4);
   const pagedContests = usePagination(contests, 4);
@@ -1217,32 +1275,9 @@ function App() {
               {initialLoading ? (
                 <LoadingNotice label="Loading member profiles…" />
               ) : members.length ? (
-                <>
-                  <div className="grid-4">
-                    {pagedMembers.pageItems.map((m) => (
-                      <article className="card member-card" key={m._id}>
-                        {m.photoUrl ? (
-                          <img className="member-photo" src={assetUrl(m.photoUrl)} alt={m.name} loading="lazy" />
-                        ) : (
-                          <span className="member-avatar" aria-hidden="true">{String(m.name || 'T').slice(0, 1).toUpperCase()}</span>
-                        )}
-                        <h3>{m.name}</h3>
-                        {m.designation && <p className="member-role">{m.designation}</p>}
-                        <span className="tag"><MapPin size={11} /> {m.district || 'Tamil Nadu'}</span>
-                        {m.bio && <p>{m.bio}</p>}
-                        {(m.profileUrl || m.email) && (
-                          <div className="card-foot">
-                            <span>{m.email || 'TNSF Member'}</span>
-                            {m.profileUrl && (
-                              <a href={m.profileUrl} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={12} /></a>
-                            )}
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                  </div>
-                  <Pagination {...pagedMembers} label="Members pagination" />
-                </>
+                memberGroups.map((group) => (
+                  <MemberGroup key={group.title} title={group.title} items={group.items} />
+                ))
               ) : <p className="muted">Member profiles will appear here once added by administrators.</p>}
             </section>
 

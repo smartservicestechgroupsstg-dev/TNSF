@@ -1280,7 +1280,7 @@ app.get('/api/homepage', async (_req, res, next) => {
          WHERE status = 'published'
          ORDER BY sort_order ASC, year ASC, created_at ASC`),
       query(`
-        SELECT id AS "_id", name, designation, district, bio,
+        SELECT id AS "_id", name, designation, district, phone, category, bio,
                photo_url AS "photoUrl", email, profile_url AS "profileUrl",
                sort_order AS "sortOrder", status,
                created_at AS "createdAt", updated_at AS "updatedAt"
@@ -2184,13 +2184,14 @@ registerContentResource({
   moduleKey: 'members',
   table: 'forum_members',
   targetType: 'ForumMember',
-  selectSql: `id AS "_id", name, designation, district, bio, photo_url AS "photoUrl",
+  selectSql: `id AS "_id", name, designation, district, phone, category, bio, photo_url AS "photoUrl",
     email, profile_url AS "profileUrl", sort_order AS "sortOrder", status,
     created_at AS "createdAt", updated_at AS "updatedAt"`,
   orderSql: 'sort_order ASC, name ASC',
-  moderationFields: ['name', 'designation', 'district', 'bio'],
+  moderationFields: ['name', 'designation', 'district', 'category', 'bio'],
   fieldMap: {
-    name: 'name', designation: 'designation', district: 'district', bio: 'bio',
+    name: 'name', designation: 'designation', district: 'district',
+    phone: 'phone', category: 'category', bio: 'bio',
     photoUrl: 'photo_url', email: 'email', profileUrl: 'profile_url',
     sortOrder: 'sort_order', status: 'status',
   },
@@ -2198,6 +2199,8 @@ registerContentResource({
     name: z.string().trim().min(2).max(160),
     designation: z.string().trim().max(200).optional().default(''),
     district: z.string().trim().max(120).optional().default('Coimbatore'),
+    phone: z.string().trim().regex(/^[0-9+\-\s()]{0,30}$/, 'Invalid phone number').optional().default(''),
+    category: z.string().trim().max(120).optional().default(''),
     bio: z.string().max(2000).optional().default(''),
     photoUrl: z.string().max(500).optional().default(''),
     email: z.string().trim().max(254).optional().default(''),

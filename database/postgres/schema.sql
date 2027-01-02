@@ -475,6 +475,8 @@ CREATE TABLE IF NOT EXISTS forum_members (
   name VARCHAR(160) NOT NULL,
   designation VARCHAR(200) NOT NULL DEFAULT '',
   district VARCHAR(120) NOT NULL DEFAULT 'Coimbatore',
+  phone VARCHAR(30) NOT NULL DEFAULT '',
+  category VARCHAR(120) NOT NULL DEFAULT '',
   bio VARCHAR(2000) NOT NULL DEFAULT '',
   photo_url VARCHAR(500) NOT NULL DEFAULT '',
   email VARCHAR(254) NOT NULL DEFAULT '',
@@ -620,6 +622,8 @@ ALTER TABLE notifications ADD COLUMN IF NOT EXISTS approval_status VARCHAR(16) N
 ALTER TABLE notifications DROP CONSTRAINT IF EXISTS notifications_approval_status_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_approval_status_check
   CHECK (approval_status IN ('pending','approved','rejected'));
+ALTER TABLE forum_members ADD COLUMN IF NOT EXISTS phone VARCHAR(30) NOT NULL DEFAULT '';
+ALTER TABLE forum_members ADD COLUMN IF NOT EXISTS category VARCHAR(120) NOT NULL DEFAULT '';
 
 -- Defaults preserve existing behavior: member journal articles already wait for approval
 -- (OFF); every other module publishes immediately (ON). Existing rows are never overwritten.

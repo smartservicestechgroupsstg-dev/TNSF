@@ -5,7 +5,7 @@ import { ACADEMY_NAME, ACADEMY_PATH, isAnuAcademy } from '../academy.js';
 
 const emptyTimeline = { year: '', title: '', description: '', sortOrder: 0, status: 'published' };
 const emptyMember = {
-  name: '', designation: '', district: 'Coimbatore', bio: '', photoUrl: '',
+  name: '', designation: '', district: 'Coimbatore', phone: '', category: '', bio: '', photoUrl: '',
   email: '', profileUrl: '', sortOrder: 0, status: 'published',
 };
 const emptyAcademy = {
@@ -228,6 +228,8 @@ export default function HomepagePanel({ api, onChanged, canDelete }) {
           <label>Name<input required minLength={2} value={memberForm.name} onChange={(e) => setMemberForm({ ...memberForm, name: e.target.value })} /></label>
           <label>Designation / Role<input value={memberForm.designation} onChange={(e) => setMemberForm({ ...memberForm, designation: e.target.value })} /></label>
           <label>District<input value={memberForm.district} onChange={(e) => setMemberForm({ ...memberForm, district: e.target.value })} /></label>
+          <label>Group / Category<input placeholder="e.g. TNSF State Office Bearers" value={memberForm.category} onChange={(e) => setMemberForm({ ...memberForm, category: e.target.value })} /></label>
+          <label>Phone<input value={memberForm.phone} onChange={(e) => setMemberForm({ ...memberForm, phone: e.target.value })} /></label>
           <label>Photo URL<input value={memberForm.photoUrl} onChange={(e) => setMemberForm({ ...memberForm, photoUrl: e.target.value })} /></label>
           <label>Email<input type="email" value={memberForm.email} onChange={(e) => setMemberForm({ ...memberForm, email: e.target.value })} /></label>
           <label>Profile URL<input type="url" value={memberForm.profileUrl} onChange={(e) => setMemberForm({ ...memberForm, profileUrl: e.target.value })} /></label>
@@ -250,8 +252,8 @@ export default function HomepagePanel({ api, onChanged, canDelete }) {
             {pagedMembers.pageItems.map((item) => (
               <tr key={item._id}>
                 <td><strong>{item.name}</strong><br /><small>{item.email}</small></td>
-                <td>{item.designation || '—'}</td>
-                <td>{item.district}</td>
+                <td>{item.designation || '—'}<br /><small>{item.category}</small></td>
+                <td>{item.district}<br /><small>{item.phone}</small></td>
                 <td><span className="badge">{item.status}</span></td>
                 <td className="row-actions">
                   <button type="button" className="btn secondary" disabled={busy} onClick={() => patch('members', item, { status: item.status === 'published' ? 'draft' : 'published' }, 'Member updated.')}>
