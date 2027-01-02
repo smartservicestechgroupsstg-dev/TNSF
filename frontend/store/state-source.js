@@ -79,13 +79,14 @@ function publication(row) {
     Number.isFinite(reference) && reference >= 0 && reference <= 100000), 'Invalid store price');
   const language = description.match(/\blanguage\s*:\s*(Tamil|English)/i)?.[1];
   const link = sourceUrl(row.permalink, '/product/');
+  requireValid(link && /^\/product\/[^/]+\/?$/.test(new URL(link).pathname), 'Missing official product link');
   const cover = sourceUrl(row.images?.[0]?.src, '/wp-content/uploads/');
   const available = row.is_in_stock === true && row.is_purchasable === true;
   return {
     id: magazineIds[row.id] || String(row.id), title: name,
     ...(magazine && { subscription: true }), ...(frequency && { frequency }),
     language: (language ? /^tamil$/i.test(language) : /[\u0b80-\u0bff]/.test(name)) ? 'Tamil' : 'English',
-    reference, available, ...(link && { link }), ...(cover && { cover }),
+    reference, available, link, ...(cover && { cover }),
   };
 }
 

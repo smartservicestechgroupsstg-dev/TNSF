@@ -1473,12 +1473,7 @@ function App() {
           </section>
         )}
 
-        {activeView === 'shop' && (
-          <Bookshop token={token} user={currentUser} articles={articles} signIn={() => {
-            openMemberLogin();
-            setAuthStatus({ error: '', info: 'Sign in, then open your cart to continue.', previewToken: '' });
-          }} />
-        )}
+        {activeView === 'shop' && <Bookshop articles={articles} />}
 
         {activeView === 'academy' && (
           <AcademyPage
@@ -2126,18 +2121,18 @@ function App() {
                 <h2>Periodicals &amp; Statewide Programs</h2>
               </div>
               <a className="btn ghost" href="/shop#magazines">
-                Print subscriptions <ArrowUpRight size={15} />
+                Magazines &amp; subscriptions <ArrowUpRight size={15} />
               </a>
             </div>
             <div className="grid-3">
               {MAGAZINES.map((mag) => (
-                <div className="card" key={mag.name}>
+                <div className="card" key={mag.id}>
                   <span className="tag">{mag.language} · {mag.audience}</span>
                   <h3>{mag.name}</h3>
                   <p>{mag.note}</p>
                   <div className="card-foot">
                     <span>Periodical</span>
-                    <a href={mag.url} target="_blank" rel="noopener noreferrer">Subscription Info <ExternalLink size={13} /></a>
+                    <a href={mag.url}>View on TNSF <ExternalLink size={13} /></a>
                   </div>
                 </div>
               ))}
