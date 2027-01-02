@@ -243,7 +243,7 @@ function ContestEntries({ contestId, entries }) {
         <div key={entry._id} className="card-foot">
           <span>
             #{pager.startIndex + idx} {entry.title} ({entry.creatorName}) —{' '}
-            <strong><Heart size={12} /> {entry.likesCount || 0} likes · <Share2 size={12} /> {entry.sharesCount || 0} shares</strong>
+            <strong><Heart size={12} /> {entry.likesCount || 0} {(entry.likesCount || 0) === 1 ? 'like' : 'likes'} · <Share2 size={12} /> {entry.sharesCount || 0} {(entry.sharesCount || 0) === 1 ? 'share' : 'shares'}</strong>
           </span>
         </div>
       ))}
@@ -2181,9 +2181,9 @@ function App() {
                           <span className="ranking-meta">{v.creatorName} · {v.category}</span>
                         </div>
                         <div className="ranking-stats">
-                          <span className="ranking-stat" title="Likes"><Heart size={13} /> {v.likesCount || 0} <span className="ranking-stat-label">likes</span></span>
-                          <span className="ranking-stat" title="Shares"><Share2 size={13} /> {v.sharesCount || 0} <span className="ranking-stat-label">shares</span></span>
-                          <span className="ranking-score" title="Total likes + shares">{score} pts</span>
+                          <span className="ranking-stat" title="Likes"><Heart size={13} /> {v.likesCount || 0} <span className="ranking-stat-label">{(v.likesCount || 0) === 1 ? 'like' : 'likes'}</span></span>
+                          <span className="ranking-stat" title="Shares"><Share2 size={13} /> {v.sharesCount || 0} <span className="ranking-stat-label">{(v.sharesCount || 0) === 1 ? 'share' : 'shares'}</span></span>
+                          <span className="ranking-score" title="Total likes + shares">{score} {score === 1 ? 'pt' : 'pts'}</span>
                         </div>
                       </li>
                     );
