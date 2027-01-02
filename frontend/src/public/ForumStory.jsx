@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, BookOpen, ExternalLink, GraduationCap, MapPin, Microscope, Users } from 'lucide-react';
+import { Compass, Telescope, ArrowUpRight, BookOpen, ExternalLink, GraduationCap, MapPin, Microscope, Users } from 'lucide-react';
 import './forum-story.css';
 
 const objectives = [
@@ -33,6 +33,24 @@ export default function ForumStory() {
       </div>
       <img className="fs-logo" src="/tnsf-logo.png" alt="Tamil Nadu Science Forum logo" width="287" height="360" />
     </section>
+    <div className="fs-purpose">
+      <section aria-labelledby="fs-mission">
+        <div className="fs-purpose-title">
+          <Compass aria-hidden="true" size={32}/>
+          <h2 id="fs-mission">Our mission</h2>
+        </div>
+        <p>We bring science into everyday life through hands-on experiments, reading and discussion. Volunteers help learners ask questions, test ideas and share what they discover.</p>
+        <p lang="ta" className="tamil">சோதனைகள், வாசிப்பு, கலந்துரையாடல் மூலம் அறிவியலை அன்றாட வாழ்வுடன் இணைப்பதே எங்கள் பணி. கேள்வி கேட்கவும், கருத்துகளைச் சோதித்துப் பார்க்கவும், கண்டறிந்தவற்றைப் பகிரவும் தன்னார்வலர்கள் உதவுகிறார்கள்.</p>
+      </section>
+      <section aria-labelledby="fs-vision">
+        <div className="fs-purpose-title">
+          <Telescope aria-hidden="true" size={32}/>
+          <h2 id="fs-vision">Our vision</h2>
+        </div>
+        <p>We envision a Tamil Nadu where everyone, from village schools to city neighbourhoods, can use evidence to make decisions and work together to solve local problems.</p>
+        <p lang="ta" className="tamil">கிராமப் பள்ளிகள் முதல் நகர்ப்புறக் குடியிருப்புகள் வரை அனைவரும் ஆதாரங்களின் அடிப்படையில் முடிவெடுத்து, உள்ளூர்ப் பிரச்சினைகளுக்குக் கூட்டாகத் தீர்வு காணும் தமிழ்நாடே எங்கள் கனவு.</p>
+      </section>
+    </div>
     <section className="fs-body" aria-labelledby="fs-history">
       <div className="fs-heading">
         <h2 id="fs-history">Our history</h2>
@@ -55,6 +73,25 @@ export default function ForumStory() {
       </div>
       <nav aria-label="Explore TNSF Coimbatore">{district.map(([Icon, url, title, text]) =>
         <a key={url} href={url}><Icon size={23} aria-hidden="true"/><span><strong>{title}</strong>{text}</span><ArrowUpRight size={20} aria-hidden="true"/></a>)}</nav>
+    </section>
+    <section className="fs-join" aria-labelledby="fs-join-title">
+      <h2 id="fs-join-title">Get involved in Coimbatore</h2>
+      <p>Start with a question from your school, home or neighbourhood.</p>
+      <details>
+        <summary>Students · Try a science challenge</summary>
+        <p>Take a short quiz. Pick one surprising answer and design a simple test to see why it happens.</p>
+        <a href="/learn">Try the science quiz <ArrowUpRight size={16} aria-hidden="true"/></a>
+      </details>
+      <details>
+        <summary>Teachers and families · Run a reading circle</summary>
+        <p>Read a science article together. Before revealing the explanation, ask each reader to predict what will happen and explain their reasoning.</p>
+        <a href="/shop#articles">Choose a free article <ArrowUpRight size={16} aria-hidden="true"/></a>
+      </details>
+      <details>
+        <summary>Community members · Start a local investigation</summary>
+        <p>Which places around your school stay coolest at midday? Compare shady and sunny spots at the same time over several days, then discuss what you observed with others.</p>
+        <a href="/community">Visit community discussions <ArrowUpRight size={16} aria-hidden="true"/></a>
+      </details>
     </section>
   </div>;
 }
