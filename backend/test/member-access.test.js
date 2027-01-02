@@ -18,8 +18,10 @@ test('guest submissions require login before files are stored', async (t) => {
   const base = 'http://127.0.0.1:' + server.address().port + '/api';
   const routes = ['articles', 'videos', 'community/posts', 'live-sessions/1/register', 'contests/1/vote'];
   for (const resource of ['videos', 'community/posts']) {
-    for (const action of ['comments', 'report', 'like', 'share']) routes.push(resource + '/1/' + action);
+    for (const action of ['comments', 'report', 'like']) routes.push(resource + '/1/' + action);
   }
+  // Sharing a post link is public; sharing a video still requires a signed-in member.
+  routes.push('videos/1/share');
   for (const route of routes) {
     const res = await fetch(base + '/' + route, { method: 'POST' });
     assert.equal(res.status, 401, route);

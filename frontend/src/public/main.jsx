@@ -92,6 +92,31 @@ function assetUrl(url) {
   return String(url).startsWith('/uploads/') ? ASSET_BASE + url : url;
 }
 
+async function copyTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fall through to the legacy copy path */ }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const copied = document.execCommand('copy');
+    document.body.removeChild(area);
+    return copied;
+  } catch {
+    return false;
+  }
+}
+
 function isYouTubeUrl(value) {
   const raw = String(value || '').trim();
   if (!raw || raw.length > 500) return false;
@@ -295,6 +320,10 @@ function App() {
   const [newPost, setNewPost] = useState({ title: '', body: '', topic: 'General Science' });
   const [postFeedback, setPostFeedback] = useState('');
   const [commentDrafts, setCommentDrafts] = useState({});
+  const [expandedComments, setExpandedComments] = useState({});
+  const [shareFeedback, setShareFeedback] = useState({});
+  const [likePending, setLikePending] = useState({});
+  const highlightedPostRef = useRef('');
 
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -358,7 +387,7 @@ function App() {
         fetch(`${API}/live-sessions`),
         fetch(`${API}/videos`),
         fetch(`${API}/contests`),
-        fetch(`${API}/community/posts`),
+        fetch(`${API}/community/posts`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined),
         fetch(`${API}/notifications`),
         fetch(`${API}/programs`),
         fetch(`${API}/projects`),
@@ -488,6 +517,17 @@ function App() {
     loadSessionUser();
     loadAllData();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${API}/community/posts`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      .then((res) => (res.ok ? safeJson(res) : { items: null }))
+      .then((data) => {
+        if (active && Array.isArray(data.items)) setPosts(data.items);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [token]);
 
   useEffect(() => {
     const timer = setInterval(refreshLiveData, 30 * 60 * 1000);
@@ -752,6 +792,30 @@ function App() {
   const pagedContests = usePagination(contests, 4);
   const pagedAcademy = usePagination(academyProfiles, 2);
 
+  useEffect(() => {
+    if (activeView !== 'community') return undefined;
+    const match = /^#post-([0-9a-f-]+)$/i.exec(window.location.hash || '');
+    if (!match) return undefined;
+    const id = match[1];
+    if (highlightedPostRef.current === id) return undefined;
+    const index = filteredPosts.findIndex((post) => post._id === id);
+    if (index < 0) return undefined;
+    const targetPage = Math.floor(index / 6) + 1;
+    if (pagedPosts.page !== targetPage) {
+      pagedPosts.setPage(targetPage);
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`post-${id}`);
+      if (!el) return;
+      highlightedPostRef.current = id;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('post-highlight');
+      setTimeout(() => el.classList.remove('post-highlight'), 3500);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [activeView, postTopic, pagedPosts.page, posts.length]);
+
   function navigateView(view) {
     const nextView = Object.prototype.hasOwnProperty.call(VIEW_PATHS, view) ? view : 'all';
     const target = VIEW_PATHS[nextView];
@@ -837,15 +901,83 @@ function App() {
   }
 
   async function likePost(id) {
-    const res = await memberRequest(`${API}/community/posts/${id}/like`, { method: 'POST' });
-    if (res.ok) await loadAllData(articleQuery);
+    if (!currentUser) return openMemberLogin();
+    if (likePending[id]) return undefined;
+    const before = posts.find((post) => post._id === id);
+    if (!before) return undefined;
+    const apply = (liked, count) => setPosts((prev) => prev.map((post) => (post._id === id
+      ? { ...post, likedByMe: Boolean(liked), likesCount: Math.max(0, Number(count) || 0) }
+      : post)));
+    const nextLiked = !before.likedByMe;
+    apply(nextLiked, (before.likesCount || 0) + (nextLiked ? 1 : -1));
+    setLikePending((prev) => ({ ...prev, [id]: true }));
+    try {
+      const res = await memberRequest(`${API}/community/posts/${id}/like`, { method: 'POST' });
+      if (!res.ok) {
+        apply(before.likedByMe, before.likesCount || 0);
+        if (res.status !== 401) {
+          const data = await safeJson(res);
+          window.alert(data.error || 'Could not update like. Please try again.');
+        }
+        return;
+      }
+      const data = await safeJson(res);
+      apply(data.liked, data.likesCount);
+    } catch {
+      apply(before.likedByMe, before.likesCount || 0);
+      window.alert('Could not reach the server. Please try again.');
+    } finally {
+      setLikePending((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }
+    return undefined;
   }
 
   async function sharePost(post) {
-    const res = await memberRequest(`${API}/community/posts/${post._id}/share`, { method: 'POST' });
-    if (!res.ok) return;
-    if (navigator.clipboard) navigator.clipboard.writeText(window.location.href).catch(() => {});
-    await loadAllData(articleQuery);
+    const shareUrl = `${window.location.origin}${VIEW_PATHS.community}#post-${post._id}`;
+    let outcome = '';
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: post.title, text: post.title, url: shareUrl });
+        outcome = 'shared';
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+    if (!outcome) {
+      const copied = await copyTextToClipboard(shareUrl);
+      if (copied) outcome = 'copied';
+      else {
+        window.prompt('Copy this post link to share:', shareUrl);
+        outcome = 'link';
+      }
+    }
+    try {
+      const res = await fetch(`${API}/community/posts/${post._id}/share`, { method: 'POST' });
+      if (res.ok) {
+        const data = await safeJson(res);
+        setPosts((prev) => prev.map((item) => (item._id === post._id
+          ? { ...item, sharesCount: Number(data.sharesCount ?? ((item.sharesCount || 0) + 1)) }
+          : item)));
+      }
+    } catch { /* Share count refresh is best-effort. */ }
+    const message = outcome === 'shared' ? 'Shared' : outcome === 'copied' ? 'Link copied!' : 'Link ready to copy';
+    setShareFeedback((prev) => ({ ...prev, [post._id]: message }));
+    setTimeout(() => {
+      setShareFeedback((prev) => {
+        if (prev[post._id] !== message) return prev;
+        const next = { ...prev };
+        delete next[post._id];
+        return next;
+      });
+    }, 3500);
+  }
+
+  function toggleComments(postId) {
+    setExpandedComments((prev) => ({ ...prev, [postId]: !prev[postId] }));
   }
 
   async function addPostComment(e, postId) {
@@ -862,8 +994,13 @@ function App() {
     const data = await safeJson(res);
     if (!res.ok) { if (res.status !== 401) window.alert(data.error || 'Comment submission failed'); return; }
     if (data.moderation?.removed) window.alert('Inappropriate words were automatically removed.');
-    if (res.ok) {
-      setCommentDrafts((prev) => ({ ...prev, [postId]: { authorName: '', body: '' } }));
+    setCommentDrafts((prev) => ({ ...prev, [postId]: { authorName: '', body: '' } }));
+    if (data.comment) {
+      setPosts((prev) => prev.map((post) => (post._id === postId
+        ? { ...post, comments: [...(post.comments || []), data.comment] }
+        : post)));
+      setExpandedComments((prev) => ({ ...prev, [postId]: true }));
+    } else {
       await loadAllData(articleQuery);
     }
   }
@@ -875,10 +1012,11 @@ function App() {
     const res = await memberRequest(`${API}/community/posts/${postId}/report`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reportedByName: currentUser?.name || 'Member', reason: reason.trim() }),
+      body: JSON.stringify({ reason: reason.trim() }),
     });
+    const data = await safeJson(res);
     if (res.ok) window.alert('Report submitted for moderation review.');
-    else if (res.status !== 401) window.alert('Report failed. Please try again.');
+    else if (res.status !== 401) window.alert(data.error || 'Report failed. Please try again.');
   }
 
   async function registerLiveSession(e) {
@@ -1768,8 +1906,10 @@ function App() {
                 <LoadingNotice label="Loading community posts…" />
               ) : pagedPosts.pageItems.map((post) => {
                 const draft = commentDrafts[post._id] || { authorName: '', body: '' };
+                const comments = Array.isArray(post.comments) ? post.comments : [];
+                const commentsOpen = Boolean(expandedComments[post._id]);
                 return (
-                  <article className="card" key={post._id}>
+                  <article className="card" id={`post-${post._id}`} key={post._id}>
                     <div className="row-actions">
                       <span className="tag">{post.topic}</span>
                       <span className="tag">{post.authorRole}</span>
@@ -1779,8 +1919,14 @@ function App() {
                     <p>{post.body}</p>
                     <p className="muted">By {post.authorName} · {formatDate(post.createdAt)}</p>
                     <div className="row-actions">
-                      <button type="button" className="chip-btn" onClick={() => likePost(post._id)}>
-                        <Heart size={13} /> Like ({post.likesCount || 0})
+                      <button
+                        type="button"
+                        className={`chip-btn like-btn${post.likedByMe ? ' active' : ''}`}
+                        aria-pressed={Boolean(post.likedByMe)}
+                        disabled={Boolean(likePending[post._id])}
+                        onClick={() => likePost(post._id)}
+                      >
+                        <Heart size={13} fill={post.likedByMe ? 'currentColor' : 'none'} /> {post.likedByMe ? 'Liked' : 'Like'} ({post.likesCount || 0})
                       </button>
                       <button type="button" className="chip-btn" onClick={() => sharePost(post)}>
                         <Share2 size={13} /> Share ({post.sharesCount || 0})
@@ -1788,11 +1934,22 @@ function App() {
                       <button type="button" className="chip-btn" onClick={() => reportPost(post._id)}>
                         <Flag size={13} /> Report
                       </button>
+                      <button
+                        type="button"
+                        className={`chip-btn${commentsOpen ? ' active' : ''}`}
+                        aria-expanded={commentsOpen}
+                        aria-controls={`post-comments-${post._id}`}
+                        onClick={() => toggleComments(post._id)}
+                      >
+                        <MessageSquare size={13} /> Comments ({comments.length})
+                      </button>
                     </div>
+                    {shareFeedback[post._id] && <p className="share-feedback" role="status">{shareFeedback[post._id]}</p>}
                     {currentUser ? (<form onSubmit={(e) => addPostComment(e, post._id)} className="row-actions" style={{ marginTop: 8 }}>
                       <input
                         type="text"
                         placeholder="Add a comment..."
+                        aria-label={`Add a comment to ${post.title}`}
                         value={draft.body}
                         onChange={(e) =>
                           setCommentDrafts((prev) => ({
@@ -1804,12 +1961,21 @@ function App() {
                       />
                       <button type="submit" className="chip-btn"><MessageSquare size={13} /> Comment</button>
                     </form>) : (
-              <button type="button" className="btn primary" onClick={openMemberLogin}>Sign in to comment</button>
+              <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openMemberLogin}>Sign in to comment</button>
             )}
-                    {(post.comments || []).length > 0 && (
-                      <div className="muted">
-                        {post.comments.slice(-3).map((c) => (
-                          <div key={c._id || c.body}><strong>{c.authorName}:</strong> {c.body}</div>
+                    {commentsOpen && (
+                      <div className="post-comments" id={`post-comments-${post._id}`}>
+                        {comments.length === 0 ? (
+                          <p className="muted">No comments yet. Be the first to comment.</p>
+                        ) : comments.map((c, index) => (
+                          <div className="post-comment" key={c.id || c._id || `${c.authorName || 'member'}-${index}`}>
+                            <div className="post-comment-meta">
+                              <strong>{c.authorName}</strong>
+                              {c.authorRole ? <span className="tag">{c.authorRole}</span> : null}
+                              <span className="muted">· {formatDate(c.createdAt)}</span>
+                            </div>
+                            <p>{c.body}</p>
+                          </div>
                         ))}
                       </div>
                     )}

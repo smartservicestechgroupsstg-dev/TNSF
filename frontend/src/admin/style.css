@@ -107,6 +107,11 @@ button:disabled { opacity: .65; cursor: wait; }
 .approval-pending-row > td { background: var(--bg); padding: 12px 10px; }
 .approval-pending-row table { background: var(--white); }
 .approval-table td { vertical-align: top; }
+.report-cell { min-width: 140px; }
+.report-list { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.45; }
+.report-list li { background: var(--bg); border: 1px solid var(--border); border-radius: 3px; padding: 5px 7px; overflow-wrap: anywhere; }
+.report-status { display: inline-block; padding: 1px 6px; border-radius: 2px; font-size: 10px; font-weight: 700; text-transform: uppercase; background: #fff4e5; color: #8a4b00; }
+.report-status.status-resolved, .report-status.status-dismissed, .report-status.status-closed { background: var(--green-light); color: var(--green); }
 @media (max-width: 700px) {
   .main { padding: 12px; }
   .panel { padding: 12px; }

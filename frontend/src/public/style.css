@@ -178,6 +178,18 @@ button { cursor: pointer; }
   display: inline-flex; align-items: center; gap: 4px;
 }
 .chip-btn:hover { background: var(--navy-light); }
+.chip-btn.active { background: var(--saffron-light); border-color: var(--saffron); color: #8a4b00; }
+.chip-btn:disabled { opacity: .65; cursor: wait; }
+.like-btn.active { background: #fde8e8; border-color: #d9534f; color: #a61b1b; }
+.share-feedback { margin: 6px 0 0; color: var(--green); font-size: 13px; font-weight: 600; }
+.post-comments {
+  margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.post-comment { background: var(--bg); border-radius: 3px; padding: 8px 10px; }
+.post-comment-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.post-comment p { margin: 4px 0 0; }
+.post-highlight { outline: 3px solid var(--saffron); outline-offset: 2px; }
 
 .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; align-items: center; }
 .filter-chip {

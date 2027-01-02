@@ -29,6 +29,26 @@ import { dateOnlyToUtc, istLocalDateTimeToUtc } from './dateUtils.js';
 
 const API = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
+function ReportList({ reports }) {
+  const list = Array.isArray(reports) ? reports : [];
+  return (
+    <div className="report-cell">
+      <strong>{list.length}</strong>
+      {list.length > 0 && (
+        <ul className="report-list">
+          {list.map((r, index) => (
+            <li key={r.id || `${r.reportedByName || 'report'}-${r.createdAt || index}`}>
+              <span className={`report-status status-${String(r.status || 'open').toLowerCase()}`}>{r.status || 'open'}</span>{' '}
+              <strong>{r.reportedByName || 'Community Member'}</strong>: {r.reason}
+              {r.createdAt ? <small> · {new Date(r.createdAt).toLocaleString()}</small> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const tabs = [
   ['overview', 'Overview & Analytics', LayoutDashboard],
   ['approval_control', 'Approval Control', SlidersHorizontal],
@@ -664,7 +684,7 @@ function App() {
                     <tr key={p._id}>
                       <td><strong>{p.title}</strong><br /><small>{p.body}</small></td>
                       <td>{p.authorName} ({p.authorRole})</td>
-                      <td>{p.reports?.length || 0}</td>
+                      <td><ReportList reports={p.reports} /></td>
                       <td><span className="badge">{p.moderationStatus}</span></td>
                       <td className="row-actions">
                         <button type="button" className="btn secondary" onClick={handleAction(async () => { await api(`/admin/community/posts/${p._id}/moderate`, { method: 'PATCH', body: JSON.stringify({ moderationStatus: 'approved' }) }); loadAll(token); })}>Approve</button>
@@ -686,7 +706,7 @@ function App() {
                     <tr key={v._id}>
                       <td><strong>{v.title}</strong> ({v.category})</td>
                       <td>{v.creatorName}</td>
-                      <td>{v.reports?.length || 0}</td>
+                      <td><ReportList reports={v.reports} /></td>
                       <td><span className="badge">{v.moderationStatus}</span></td>
                       <td className="row-actions">
                         <button type="button" className="btn secondary" onClick={handleAction(async () => { await api(`/admin/videos/${v._id}/moderate`, { method: 'PATCH', body: JSON.stringify({ moderationStatus: 'approved' }) }); loadAll(token); })}>Approve</button>

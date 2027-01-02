@@ -13,7 +13,7 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { normalizeDeadline, normalizeSessionDateTime } from './dateInput.js';
 import { ACCOUNT_ROLES, PUBLIC_REGISTRATION_ROLES } from './models.js';
-import { recordAudit, requireAuth, requireRole } from './middleware.js';
+import { recordAudit, requireAuth, requireRole, optionalAuth } from './middleware.js';
 import { createScreening } from './screening.js';
 import { scanQuetext } from './quetext.js';
 import { checkSubmission, contentKey, manuscriptWordCount } from './submissionCheck.js';
@@ -232,6 +232,10 @@ function voterKey(req) {
   const ip = req.headers['x-forwarded-for'] || req.ip || 'local';
   const ua = req.headers['user-agent'] || 'browser';
   return crypto.createHash('sha256').update(`${ip}|${ua}`).digest('hex');
+}
+
+function communityVoterKey(req) {
+  return `user:${req.user._id}`;
 }
 
 app.get('/', (_req, res) =>
@@ -1013,9 +1017,10 @@ app.post('/api/contests/:id/vote', requireAuth, async (req, res, next) => {
 });
 
 // --- COMMUNITY POSTS & VERIFICATION ---
-app.get('/api/community/posts', async (req, res, next) => {
+app.get('/api/community/posts', optionalAuth, async (req, res, next) => {
   try {
-    const values = [];
+    const viewerKey = req.user ? communityVoterKey(req) : '';
+    const values = [viewerKey];
     const where = ["p.moderation_status = 'approved'"];
     if (req.query.topic && req.query.topic !== 'All') { values.push(String(req.query.topic).slice(0, 80)); where.push("p.topic = $" + values.length); }
     const result = await query(`
@@ -1024,7 +1029,8 @@ app.get('/api/community/posts', async (req, res, next) => {
              p.author_verified AS "authorVerified", p.moderation_status AS "moderationStatus",
              p.shares_count AS "sharesCount", p.created_at AS "createdAt", p.updated_at AS "updatedAt",
              (SELECT COUNT(*)::int FROM post_likes l WHERE l.post_id = p.id) AS "likesCount",
-             COALESCE((SELECT jsonb_agg(jsonb_build_object('authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
+             (($1::text <> '') AND EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.voter_key = $1::text)) AS "likedByMe",
+             COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
                        FROM post_comments c WHERE c.post_id = p.id), '[]'::jsonb) AS comments
         FROM community_posts p WHERE ${where.join(' AND ')}
        ORDER BY p.created_at DESC LIMIT 60`, values);
@@ -1067,18 +1073,24 @@ app.post('/api/community/posts', requireAuth, async (req, res, next) => {
 
 app.post('/api/community/posts/:id/like', requireAuth, async (req, res, next) => {
   try {
-    const key = voterKey(req);
+    const key = communityVoterKey(req);
     const post = await query("SELECT id FROM community_posts WHERE id = $1 AND moderation_status = 'approved'", [req.params.id]);
     if (!post.rowCount) return res.status(404).json({ error: 'Post not found' });
     const prior = await query('SELECT 1 FROM post_likes WHERE post_id = $1 AND voter_key = $2', [req.params.id, key]);
-    if (prior.rowCount) await query('DELETE FROM post_likes WHERE post_id = $1 AND voter_key = $2', [req.params.id, key]);
-    else await query('INSERT INTO post_likes (post_id, voter_key) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.params.id, key]);
+    let liked;
+    if (prior.rowCount) {
+      await query('DELETE FROM post_likes WHERE post_id = $1 AND voter_key = $2', [req.params.id, key]);
+      liked = false;
+    } else {
+      await query('INSERT INTO post_likes (post_id, voter_key) VALUES ($1,$2) ON CONFLICT DO NOTHING', [req.params.id, key]);
+      liked = true;
+    }
     const count = await query('SELECT COUNT(*)::int AS "likesCount" FROM post_likes WHERE post_id = $1', [req.params.id]);
-    res.json(count.rows[0]);
+    res.json({ ...count.rows[0], liked });
   } catch (e) { next(e); }
 });
 
-app.post('/api/community/posts/:id/share', requireAuth, async (req, res, next) => {
+app.post('/api/community/posts/:id/share', async (req, res, next) => {
   try {
     const result = await query("UPDATE community_posts SET shares_count = shares_count + 1, updated_at = NOW() WHERE id = $1 AND moderation_status = 'approved' RETURNING shares_count AS \"sharesCount\"", [req.params.id]);
     if (!result.rowCount) return res.status(404).json({ error: 'Post not found' });
@@ -1707,7 +1719,9 @@ app.get('/api/admin/community/posts', requireAuth, requireRole(...staffRoles), a
              p.shares_count AS "sharesCount", p.created_at AS "createdAt",
              (SELECT COUNT(*)::int FROM post_likes l WHERE l.post_id = p.id) AS "likesCount",
              COALESCE((SELECT jsonb_agg(jsonb_build_object('authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
-                       FROM post_comments c WHERE c.post_id = p.id), '[]'::jsonb) AS comments
+                       FROM post_comments c WHERE c.post_id = p.id), '[]'::jsonb) AS comments,
+             COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'reportedByName', r.reported_by_name, 'reason', r.reason, 'status', r.status, 'createdAt', r.created_at) ORDER BY r.created_at DESC)
+                       FROM post_reports r WHERE r.post_id = p.id), '[]'::jsonb) AS reports
         FROM community_posts p ORDER BY p.created_at DESC LIMIT 200`);
     res.json({ items: result.rows });
   } catch (e) { next(e); }
@@ -1737,7 +1751,9 @@ app.get('/api/admin/videos', requireAuth, requireRole(...staffRoles), async (_re
              video_url AS "videoUrl", storage_mode AS "storageMode",
              moderation_status AS "moderationStatus", likes_count AS "likesCount",
              shares_count AS "sharesCount", contest_id AS "contestId",
-             votes_count AS "votesCount", created_at AS "createdAt"
+             votes_count AS "votesCount", created_at AS "createdAt",
+             COALESCE((SELECT jsonb_agg(jsonb_build_object('id', r.id, 'reportedByName', r.reported_by_name, 'reason', r.reason, 'status', r.status, 'createdAt', r.created_at) ORDER BY r.created_at DESC)
+                       FROM video_reports r WHERE r.video_id = videos.id), '[]'::jsonb) AS reports
         FROM videos ORDER BY created_at DESC LIMIT 200`);
     res.json({ items: result.rows });
   } catch (e) { next(e); }

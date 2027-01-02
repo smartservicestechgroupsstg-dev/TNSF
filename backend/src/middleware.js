@@ -46,6 +46,43 @@ export async function requireAuth(req, res, next) {
   }
 }
 
+export async function optionalAuth(req, _res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+    if (!token) return next();
+
+    const payload = jwt.verify(token, config.jwtSecret, {
+      algorithms: ['HS256'],
+      issuer: 'tnsf-science-platform-api',
+      audience: 'tnsf-platform',
+    });
+
+    const digest = createHash('sha256').update(token).digest('hex');
+    const revoked = await query(
+      'SELECT 1 FROM revoked_sessions WHERE session_digest = $1 AND expires_at > NOW()',
+      [digest],
+    );
+    if (revoked.rowCount) return next();
+
+    const result = await query(
+      `SELECT id AS "_id", name, email, role, active,
+              email_verified AS "emailVerified",
+              profile_verified AS "profileVerified",
+              institution, district
+         FROM users
+        WHERE id = $1
+        LIMIT 1`,
+      [payload.sub],
+    );
+    const user = result.rows[0];
+    if (user && user.active) req.user = user;
+  } catch {
+    // Optional auth: invalid or expired tokens simply leave the request anonymous.
+  }
+  return next();
+}
+
 export const requireRole = (...roles) => (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   if (req.user.role === 'super_admin') return next();
