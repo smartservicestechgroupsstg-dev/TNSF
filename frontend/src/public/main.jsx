@@ -730,7 +730,7 @@ function App() {
   const pagedIssues = usePagination(issues, 6);
   const pagedTimeline = usePagination(timeline, 6);
   const memberGroups = useMemo(() => {
-    const preferred = ['TNSF State Office Bearers', 'Coimbatore District Office Bearers'];
+    const preferred = ['TNSF State Office Bearers', 'Coimbatore District Office Bearers', 'Coimbatore District Contacts'];
     const groups = new Map();
     for (const m of members) {
       const label = String(m.category || '').trim() || 'TNSF State Office & Centre';
