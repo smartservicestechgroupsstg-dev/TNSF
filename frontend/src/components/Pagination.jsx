@@ -58,6 +58,7 @@ export default function Pagination({
   startIndex = 0,
   endIndex = 0,
   label = 'Pagination',
+  t = value => value,
 }) {
   const navRef = useRef(null);
 
@@ -77,7 +78,7 @@ export default function Pagination({
   return (
     <nav ref={navRef} className="pagination" aria-label={label}>
       <span className="pagination-info">
-        Showing <strong>{startIndex}–{endIndex}</strong> of <strong>{totalItems}</strong>
+        {t("Showing")} <strong>{startIndex}–{endIndex}</strong> {t("of")} <strong>{totalItems}</strong>
       </span>
       <div className="pagination-controls">
         <button
@@ -85,9 +86,9 @@ export default function Pagination({
           className="pagination-btn"
           onClick={() => goTo(page - 1)}
           disabled={page <= 1}
-          aria-label="Previous page"
+          aria-label={t("Previous page")}
         >
-          <ChevronLeft size={15} /> <span>Prev</span>
+          <ChevronLeft size={15} /> <span>{t("Prev")}</span>
         </button>
         {buildPageList(page, totalPages).map((item) => (
           typeof item === 'number' ? (
@@ -97,7 +98,7 @@ export default function Pagination({
               className={item === page ? 'pagination-btn active' : 'pagination-btn'}
               onClick={() => goTo(item)}
               aria-current={item === page ? 'page' : undefined}
-              aria-label={`Page ${item}`}
+              aria-label={`${t('Page')} ${item}`}
             >
               {item}
             </button>
@@ -110,9 +111,9 @@ export default function Pagination({
           className="pagination-btn"
           onClick={() => goTo(page + 1)}
           disabled={page >= totalPages}
-          aria-label="Next page"
+          aria-label={t("Next page")}
         >
-          <span>Next</span> <ChevronRight size={15} />
+          <span>{t("Next")}</span> <ChevronRight size={15} />
         </button>
       </div>
     </nav>

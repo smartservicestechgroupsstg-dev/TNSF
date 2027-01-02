@@ -40,6 +40,7 @@ import {
   X,
 } from 'lucide-react';
 import './style.css';
+import { useHomeLanguage, HomeLanguage } from './HomeLanguage.jsx';
 import ForumStory from './ForumStory.jsx';
 import { ACADEMY_PATH, isAnuAcademy } from '../academy.js';
 import Bookshop from '../shop/Bookshop.jsx';
@@ -139,11 +140,11 @@ function isYouTubeUrl(value) {
   return /^\/(?:shorts|live|embed)\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname);
 }
 
-function TickerEntry({ item, clone = false }) {
+function TickerEntry({ t, item, clone = false }) {
   const content = (
     <>
       <span className="ticker-dot" aria-hidden="true" />
-      <strong>{item.category || 'News'}:</strong> {item.text}
+      <strong>{t(item.category || 'News')}:</strong> {t(item.text)}
     </>
   );
   if (!item.linkUrl || clone) return <span className="ticker-item">{content}</span>;
@@ -165,11 +166,11 @@ function getArticleSlugFromUrl() {
   }
 }
 
-function formatDate(d) {
+function formatDate(d, locale) {
   if (!d) return 'Date not listed';
   const dt = new Date(d);
   if (Number.isNaN(dt.getTime())) return 'Date not listed';
-  return dt.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return dt.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function formatDateRange(start, end) {
@@ -192,27 +193,27 @@ function LoadingNotice({ label = 'Loading…' }) {
   );
 }
 
-function MemberCard({ member: m }) {
+function MemberCard({ member: m, t }) {
   const phoneHref = m.phone ? `tel:${String(m.phone).replace(/[^\d+]/g, '')}` : '';
   return (
     <article className="card member-card">
       {m.photoUrl ? (
-        <img className="member-photo" src={assetUrl(m.photoUrl)} alt={m.name} loading="lazy" />
+        <img className="member-photo" src={assetUrl(m.photoUrl)} alt={t(m.name)} loading="lazy" />
       ) : (
         <span className="member-avatar" aria-hidden="true">{String(m.name || 'T').slice(0, 1).toUpperCase()}</span>
       )}
-      <h3>{m.name}</h3>
-      {m.designation && <p className="member-role">{m.designation}</p>}
-      <span className="tag"><MapPin size={11} /> {m.district || 'Tamil Nadu'}</span>
+      <h3>{t(m.name)}</h3>
+      {m.designation && <p className="member-role">{t(m.designation)}</p>}
+      <span className="tag"><MapPin size={11} /> {t(m.district || 'Tamil Nadu')}</span>
       {m.phone && (
         <a className="member-phone" href={phoneHref}><Phone size={13} /> {m.phone}</a>
       )}
-      {m.bio && <p>{m.bio}</p>}
+      {m.bio && <p>{t(m.bio)}</p>}
       {(m.profileUrl || m.email) && (
         <div className="card-foot">
-          <span>{m.email || 'TNSF Member'}</span>
+          <span>{t(m.email || 'TNSF Member')}</span>
           {m.profileUrl && (
-            <a href={m.profileUrl} target="_blank" rel="noopener noreferrer">Profile <ExternalLink size={12} /></a>
+            <a href={m.profileUrl} target="_blank" rel="noopener noreferrer">{t("Profile")} <ExternalLink size={12} /></a>
           )}
         </div>
       )}
@@ -220,15 +221,15 @@ function MemberCard({ member: m }) {
   );
 }
 
-function MemberGroup({ title, items }) {
+function MemberGroup({ title, items, t }) {
   const pager = usePagination(items, 8, `${title}|${items.length}`);
   return (
     <div className="member-group">
-      <h3 className="member-group-title">{title}</h3>
+      <h3 className="member-group-title">{t(title)}</h3>
       <div className="grid-4">
-        {pager.pageItems.map((m) => <MemberCard key={m._id} member={m} />)}
+        {pager.pageItems.map((m) => <MemberCard t={t} key={m._id} member={m} />)}
       </div>
-      <Pagination {...pager} label={`${title} pagination`} />
+      <Pagination t={t} {...pager} label={t(title)} />
     </div>
   );
 }
@@ -281,6 +282,8 @@ function App() {
   const [issues, setIssues] = useState([]);
   const [articleQuery, setArticleQuery] = useState('');
   const [selectedArticleSlug, setSelectedArticleSlug] = useState(getArticleSlugFromUrl);
+  const isHome = activeView === 'all' && !selectedArticleSlug;
+  const { t, tamil, chooseLanguage } = useHomeLanguage(isHome);
   const [dataError, setDataError] = useState('');
   const fromShop = new URLSearchParams(window.location.search).get('from') === 'shop';
   const [detailStatus, setDetailStatus] = useState('Loading article…');
@@ -1185,18 +1188,19 @@ function App() {
   const maxDisciplineCount = Math.max(1, ...Object.values(scienceStats.disciplineCounts || {}));
 
   return (
-    <div className="page">
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+    <div className="page" lang={tamil ? 'ta' : 'en'}>
+      <a className="skip-link" href="#main-content">{t("Skip to main content")}</a>
 
       <div className="topbar">
         <div className="topbar-inner">
           <span>
-            <strong className="tamil" lang="ta">{OFFICIAL_TNSF.nameTa}</strong> · {OFFICIAL_TNSF.nameEn}
+            <strong>{tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn}</strong>
           </span>
+          {isHome && <HomeLanguage tamil={tamil} chooseLanguage={chooseLanguage} />}
           <div className="topbar-actions">
             <span>{OFFICIAL_TNSF.phone}</span>
             <button type="button" className="pill-btn" onClick={() => setShowNotifs((s) => !s)}>
-              <Bell size={13} /> Notifications ({initialLoading ? '…' : notifications.length})
+              <Bell size={13} /> {t("Notifications")} ({initialLoading ? '…' : notifications.length})
             </button>
             {currentUser ? (
               <>
@@ -1204,7 +1208,7 @@ function App() {
                   <UserCheck size={13} /> {currentUser.name} ({currentUser.role})
                 </span>
                 <button type="button" className="pill-btn" onClick={handleLogout}>
-                  <LogOut size={13} /> Sign out
+                  <LogOut size={13} /> {t("Sign out")}
                 </button>
               </>
             ) : (
@@ -1217,7 +1221,7 @@ function App() {
                   setAuthOpen(true);
                 }}
               >
-                <LogIn size={13} /> Member Sign In / Register
+                <LogIn size={13} /> {t("Member Sign In / Register")}
               </button>
             )}
           </div>
@@ -1232,25 +1236,25 @@ function App() {
             style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
             onClick={() => navigateView('all')}
           >
-            <img className="brand-logo" src="/tnsf-logo.png" alt="Tamil Nadu Science Forum logo" />
+            <img className="brand-logo" src="/tnsf-logo.png" alt={t("Tamil Nadu Science Forum logo")} />
             <span>
-              <b>TNSF COIMBATORE</b>
+              <b>{t("TNSF COIMBATORE")}</b>
               {activeView !== 'all' && <small>{OFFICIAL_TNSF.taglineEn}</small>}
-              <small className="brand-tamil tamil" lang="ta">{OFFICIAL_TNSF.taglineTa}</small>
+              {!isHome && <small className="brand-tamil tamil" lang="ta">{OFFICIAL_TNSF.taglineTa}</small>}
             </span>
           </button>
 
           <button
             type="button"
             className="mobile"
-            aria-label="Toggle navigation menu"
+            aria-label={t("Toggle navigation menu")}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((m) => !m)}
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
 
-          <nav className={menuOpen ? 'nav open' : 'nav'} aria-label="Primary navigation">
+          <nav className={menuOpen ? 'nav open' : 'nav'} aria-label={t("Primary navigation")}>
             {navItems.map(([key, label]) => (
               <button
                 key={key}
@@ -1259,7 +1263,7 @@ function App() {
                 aria-current={activeView === key ? 'page' : undefined}
                 onClick={() => navigateView(key)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </nav>
@@ -1268,13 +1272,13 @@ function App() {
       </header>
 
       {headlines.length > 0 && (
-        <div className="news-ticker" role="region" aria-label="Latest science and TNSF headlines">
-          <span className="ticker-label"><Newspaper size={14} /> LATEST</span>
+        <div className="news-ticker" role="region" aria-label={t("Latest science and TNSF headlines")}>
+          <span className="ticker-label"><Newspaper size={14} /> {t("LATEST")}</span>
           <div className="ticker-track">
             <div className="ticker-move">
-              {headlines.map((item) => <TickerEntry key={item._id} item={item} />)}
+              {headlines.map((item) => <TickerEntry t={t} key={item._id} item={item} />)}
               <span aria-hidden="true" className="ticker-clone">
-                {headlines.map((item) => <TickerEntry key={`clone-${item._id}`} item={item} clone />)}
+                {headlines.map((item) => <TickerEntry t={t} key={`clone-${item._id}`} item={item} clone />)}
               </span>
             </div>
           </div>
@@ -1282,40 +1286,40 @@ function App() {
       )}
 
       {showNotifs && (
-        <section className="section section-alt" aria-label="Notifications">
+        <section className="section section-alt" aria-label={t("Notifications")}>
           <div className="section-head">
             <div>
-              <p className="eyebrow">PLATFORM ALERTS</p>
-              <h2>Notifications</h2>
+              <p className="eyebrow">{t("PLATFORM ALERTS")}</p>
+              <h2>{t("Notifications")}</h2>
             </div>
-            <button type="button" className="chip-btn" onClick={() => setShowNotifs(false)}><X size={14} /> Close</button>
+            <button type="button" className="chip-btn" onClick={() => setShowNotifs(false)}><X size={14} /> {t("Close")}</button>
           </div>
           <div className="grid-3">
             {initialLoading ? (
-              <LoadingNotice label="Loading notifications…" />
+              <LoadingNotice label={t("Loading notifications…")} />
             ) : notifications.length ? pagedNotifications.pageItems.map((n) => (
               <div className="card" key={n._id}>
-                <span className="tag">{n.category || 'notice'} · {n.audienceRole || 'all'}</span>
-                <h3>{n.title}</h3>
-                <p>{n.message}</p>
+                <span className="tag">{t(n.category || 'notice')} · {t(n.audienceRole || 'all')}</span>
+                <h3>{t(n.title)}</h3>
+                <p>{t(n.message)}</p>
                 <div className="card-foot">
-                  <span>{formatDate(n.createdAt)}</span>
-                  {n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={13} /></a> : null}
+                  <span>{formatDate(n.createdAt, tamil ? 'ta-IN' : 'en-IN')}</span>
+                  {n.linkUrl ? <a href={n.linkUrl} target="_blank" rel="noopener noreferrer">{t("Source")} <ExternalLink size={13} /></a> : null}
                 </div>
               </div>
-            )) : <p className="muted">No notifications available yet.</p>}
+            )) : <p className="muted">{t("No notifications available yet.")}</p>}
           </div>
-          <Pagination {...pagedNotifications} label="Notifications pagination" />
+          <Pagination t={t} {...pagedNotifications} label={t("Notifications pagination")} />
         </section>
       )}
 
       <main id="main-content">
         {initialLoading && activeView !== 'shop' && (
           <div className="page-loading" role="status">
-            <span className="loading-spinner" aria-hidden="true" /> Loading latest platform content…
+            <span className="loading-spinner" aria-hidden="true" /> {t("Loading latest platform content…")}
           </div>
         )}
-        {dataError && activeView !== 'shop' && <div className="banner-notice" role="alert">{dataError} <button type="button" className="chip-btn" onClick={() => loadAllData(articleQuery)}>Retry</button></div>}
+        {dataError && activeView !== 'shop' && <div className="banner-notice" role="alert">{t(dataError)} <button type="button" className="chip-btn" onClick={() => loadAllData(articleQuery)}>{t('Retry')}</button></div>}
         {activeView === 'science' && (
           <section className="hero">
             <div>
@@ -1349,49 +1353,49 @@ function App() {
 
         {activeView === 'all' && (
           <>
-            <ForumStory />
+            <ForumStory t={t} />
 
             {/* ABOUT, SUBCOMMITTEES, LEADERSHIP & DISTRICT SECRETARIES */}
             <section id="about" className="section">
               <div className="section-head">
                 <div>
-                  <p className="eyebrow">ABOUT TNSF &amp; SUBCOMMITTEES</p>
-                  <h2>Tamil Nadu Science Forum Structure</h2>
+                  <p className="eyebrow">{t("ABOUT TNSF & SUBCOMMITTEES")}</p>
+                  <h2>{t("Tamil Nadu Science Forum Structure")}</h2>
                   <p className="muted">
-                    Independent district project inspired by TNSF. Office bearers, district secretaries and member profiles appear here only after verification. For the latest official records, visit the <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">official TNSF directory <ExternalLink size={13} /></a>.
+                    {t("Independent district project inspired by TNSF. Office bearers, district secretaries and member profiles appear here only after verification. For the latest official records, visit the")} <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">{t("official TNSF directory")} <ExternalLink size={13} /></a>.
                   </p>
                 </div>
               </div>
               <div className="grid-3">
                 {SUBCOMMITTEES.map((sub) => (
                   <div className="card" key={sub.name}>
-                    <span className="tag">SUBCOMMITTEE</span>
-                    <h3>{sub.name}</h3>
-                    <p>{sub.focus}</p>
+                    <span className="tag">{t("SUBCOMMITTEE")}</span>
+                    <h3>{t(sub.name)}</h3>
+                    <p>{t(sub.focus)}</p>
                     <div className="card-foot">
-                      <span>TNSF Committee</span>
-                      <a href={sub.url} target="_blank" rel="noopener noreferrer">Official Site <ExternalLink size={13} /></a>
+                      <span>{t("TNSF Committee")}</span>
+                      <a href={sub.url} target="_blank" rel="noopener noreferrer">{t("Official Site")} <ExternalLink size={13} /></a>
                     </div>
                   </div>
                 ))}
               </div>
               <div className="grid-2" style={{ marginTop: 18 }}>
                 <div className="card">
-                  <span className="tag">STATE OFFICE BEARERS &amp; EXECUTIVE</span>
-                  <h3>Governance &amp; State Center</h3>
-                  <p>Official State Office Bearers and State Executive Committee details are maintained by the statewide TNSF organization rather than fabricated here. Only verified records are published on this portal; consult the official TNSF directory for the current roster.</p>
+                  <span className="tag">{t("STATE OFFICE BEARERS & EXECUTIVE")}</span>
+                  <h3>{t("Governance & State Center")}</h3>
+                  <p>{t("Official State Office Bearers and State Executive Committee details are maintained by the statewide TNSF organization rather than fabricated here. Only verified records are published on this portal; consult the official TNSF directory for the current roster.")}</p>
                   <div className="card-foot">
                     <span>{OFFICIAL_TNSF.stateCenterEmail}</span>
-                    <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">TNSF Reference <ExternalLink size={13} /></a>
+                    <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">{t("TNSF Reference")} <ExternalLink size={13} /></a>
                   </div>
                 </div>
                 <div className="card">
-                  <span className="tag">DISTRICT SECRETARIES</span>
-                  <h3>District Units Across Tamil Nadu</h3>
-                  <p>District-level coordination supports grassroots science activities, quizzes, and talent tests across districts. Verify active district contacts via official TNSF notices.</p>
+                  <span className="tag">{t("DISTRICT SECRETARIES")}</span>
+                  <h3>{t("District Units Across Tamil Nadu")}</h3>
+                  <p>{t("District-level coordination supports grassroots science activities, quizzes, and talent tests across districts. Verify active district contacts via official TNSF notices.")}</p>
                   <div className="card-foot">
                     <span>{OFFICIAL_TNSF.phone}</span>
-                    <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">Programs <ExternalLink size={13} /></a>
+                    <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">{t("Programs")} <ExternalLink size={13} /></a>
                   </div>
                 </div>
               </div>
@@ -1401,104 +1405,104 @@ function App() {
             <section id="history" className="section section-alt">
               <div className="section-head">
                 <div>
-                  <p className="eyebrow">TNSF JOURNEY</p>
-                  <h2>History Timeline</h2>
-                  <p className="muted">Milestones in the growth of the Tamil Nadu Science Forum movement and Coimbatore science activities.</p>
+                  <p className="eyebrow">{t("TNSF JOURNEY")}</p>
+                  <h2>{t("History Timeline")}</h2>
+                  <p className="muted">{t("Milestones in the growth of the Tamil Nadu Science Forum movement and Coimbatore science activities.")}</p>
                 </div>
               </div>
               {initialLoading ? (
-                <LoadingNotice label="Loading history timeline…" />
+                <LoadingNotice label={t("Loading history timeline…")} />
               ) : timeline.length ? (
                 <>
                   <ol className="timeline">
                     {pagedTimeline.pageItems.map((item) => (
                       <li className="timeline-item" key={item._id}>
-                        <span className="timeline-year">{item.year}</span>
+                        <span className="timeline-year">{t(item.year)}</span>
                         <div className="timeline-content">
-                          <h3>{item.title}</h3>
-                          {item.description && <p>{item.description}</p>}
+                          <h3>{t(item.title)}</h3>
+                          {item.description && <p>{t(item.description)}</p>}
                         </div>
                       </li>
                     ))}
                   </ol>
-                  <Pagination {...pagedTimeline} label="History timeline pagination" />
+                  <Pagination t={t} {...pagedTimeline} label={t("History timeline pagination")} />
                   <p className="muted" style={{ marginTop: 12 }}>
-                    Source: public TNSF history from{' '}
-                    <a href="https://en.wikipedia.org/wiki/Tamil_Nadu_Science_Forum" target="_blank" rel="noopener noreferrer">Wikipedia – Tamil Nadu Science Forum</a>{' '}
-                    and <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">tnsf.co.in</a>. Administrators can edit these verified milestones in the Admin Dashboard.
+                    {t("Source: public TNSF history from")}{' '}
+                    <a href="https://en.wikipedia.org/wiki/Tamil_Nadu_Science_Forum" target="_blank" rel="noopener noreferrer">{t("Wikipedia – Tamil Nadu Science Forum")}</a>{' '}
+                    {t("and")} <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">tnsf.co.in</a>{t(". Administrators can edit these verified milestones in the Admin Dashboard.")}
                   </p>
                 </>
-              ) : <p className="muted">History timeline entries are being compiled. Administrators can add verified milestones from the Admin Dashboard.</p>}
+              ) : <p className="muted">{t("History timeline entries are being compiled. Administrators can add verified milestones from the Admin Dashboard.")}</p>}
             </section>
 
             <section id="members" className="section">
               <div className="section-head">
                 <div>
-                  <p className="eyebrow">PEOPLE OF TNSF</p>
-                  <h2>Members &amp; Office Bearers</h2>
-                  <p className="muted">Verified member profiles and office bearers. Administrators maintain this directory.</p>
+                  <p className="eyebrow">{t("PEOPLE OF TNSF")}</p>
+                  <h2>{t("Members & Office Bearers")}</h2>
+                  <p className="muted">{t("Verified member profiles and office bearers. Administrators maintain this directory.")}</p>
                 </div>
               </div>
               {initialLoading ? (
-                <LoadingNotice label="Loading member profiles…" />
+                <LoadingNotice label={t("Loading member profiles…")} />
               ) : members.length ? (
                 memberGroups.map((group) => (
-                  <MemberGroup key={group.title} title={group.title} items={group.items} />
+                  <MemberGroup t={t} key={group.title} title={group.title} items={group.items} />
                 ))
-              ) : <p className="muted">Member profiles will appear here once added by administrators.</p>}
+              ) : <p className="muted">{t("Member profiles will appear here once added by administrators.")}</p>}
             </section>
 
             {/* HOMEPAGE: PROGRAMS, PROJECTS & PRESS HIGHLIGHTS */}
             <section id="highlights" className="section section-alt">
               <div className="section-head">
                 <div>
-                  <p className="eyebrow">PROGRAMS, STUDENT PROJECTS &amp; PRESS RELEASES</p>
-                  <h2>Explore TNSF Activities</h2>
+                  <p className="eyebrow">{t("PROGRAMS, STUDENT PROJECTS & PRESS RELEASES")}</p>
+                  <h2>{t("Explore TNSF Activities")}</h2>
                 </div>
               </div>
               <div className="grid-3">
                 <div className="card">
-                  <span className="tag"><BookOpen size={12} /> PROGRAMS</span>
-                  <h3>Science Programs</h3>
-                  <p>Workshops, talent tests, science camps and teacher training programs.</p>
+                  <span className="tag"><BookOpen size={12} /> {t("PROGRAMS")}</span>
+                  <h3>{t("Science Programs")}</h3>
+                  <p>{t("Workshops, talent tests, science camps and teacher training programs.")}</p>
                   <ul className="mini-list">
-                    {programs.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
-                    {!initialLoading && !programs.length && <li>Programs will be listed soon.</li>}
+                    {programs.slice(0, 3).map((p) => <li key={p._id}>{t(p.title)}</li>)}
+                    {!initialLoading && !programs.length && <li>{t("Programs will be listed soon.")}</li>}
                   </ul>
                   <div className="card-foot">
-                    <span>{initialLoading ? '…' : `${programs.length} program${programs.length === 1 ? '' : 's'}`}</span>
+                    <span>{initialLoading ? '…' : tamil ? `${programs.length} நிகழ்ச்சிகள்` : `${programs.length} program${programs.length === 1 ? '' : 's'}`}</span>
                     <button type="button" className="chip-btn" onClick={() => navigateView('programs')}>
-                      View Programs <ArrowUpRight size={12} />
+                      {t("View Programs")} <ArrowUpRight size={12} />
                     </button>
                   </div>
                 </div>
                 <div className="card">
-                  <span className="tag"><Microscope size={12} /> STUDENT PROJECTS</span>
-                  <h3>Student Projects</h3>
-                  <p>Science projects, working models and research ideas by students.</p>
+                  <span className="tag"><Microscope size={12} /> {t("STUDENT PROJECTS")}</span>
+                  <h3>{t("Student Projects")}</h3>
+                  <p>{t("Science projects, working models and research ideas by students.")}</p>
                   <ul className="mini-list">
-                    {projects.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
-                    {!initialLoading && !projects.length && <li>Student projects will be showcased soon.</li>}
+                    {projects.slice(0, 3).map((p) => <li key={p._id}>{t(p.title)}</li>)}
+                    {!initialLoading && !projects.length && <li>{t("Student projects will be showcased soon.")}</li>}
                   </ul>
                   <div className="card-foot">
-                    <span>{initialLoading ? '…' : `${projects.length} project${projects.length === 1 ? '' : 's'}`}</span>
+                    <span>{initialLoading ? '…' : tamil ? `${projects.length} திட்டங்கள்` : `${projects.length} project${projects.length === 1 ? '' : 's'}`}</span>
                     <button type="button" className="chip-btn" onClick={() => navigateView('projects')}>
-                      View Projects <ArrowUpRight size={12} />
+                      {t("View Projects")} <ArrowUpRight size={12} />
                     </button>
                   </div>
                 </div>
                 <div className="card">
-                  <span className="tag"><Megaphone size={12} /> PRESS RELEASES</span>
-                  <h3>Press Releases</h3>
-                  <p>Official press notes on science forum activities and events.</p>
+                  <span className="tag"><Megaphone size={12} /> {t("PRESS RELEASES")}</span>
+                  <h3>{t("Press Releases")}</h3>
+                  <p>{t("Official press notes on science forum activities and events.")}</p>
                   <ul className="mini-list">
-                    {pressReleases.slice(0, 3).map((p) => <li key={p._id}>{p.title}</li>)}
-                    {!initialLoading && !pressReleases.length && <li>Press releases will be published soon.</li>}
+                    {pressReleases.slice(0, 3).map((p) => <li key={p._id}>{t(p.title)}</li>)}
+                    {!initialLoading && !pressReleases.length && <li>{t("Press releases will be published soon.")}</li>}
                   </ul>
                   <div className="card-foot">
-                    <span>{initialLoading ? '…' : `${pressReleases.length} release${pressReleases.length === 1 ? '' : 's'}`}</span>
+                    <span>{initialLoading ? '…' : tamil ? `${pressReleases.length} செய்திக்குறிப்புகள்` : `${pressReleases.length} release${pressReleases.length === 1 ? '' : 's'}`}</span>
                     <button type="button" className="chip-btn" onClick={() => navigateView('press')}>
-                      View Press Releases <ArrowUpRight size={12} />
+                      {t("View Press Releases")} <ArrowUpRight size={12} />
                     </button>
                   </div>
                 </div>
@@ -1509,8 +1513,8 @@ function App() {
             <section id="publications" className="section">
               <div className="section-head">
                 <div>
-                  <p className="eyebrow">ARTICLES, ISSUES &amp; PDF RESOURCES</p>
-                  <h2>Published Articles &amp; Journal Issues</h2>
+                  <p className="eyebrow">{t("ARTICLES, ISSUES & PDF RESOURCES")}</p>
+                  <h2>{t("Published Articles & Journal Issues")}</h2>
                 </div>
                 <form
                   className="search-box"
@@ -1524,24 +1528,24 @@ function App() {
                     type="search"
                     value={articleQuery}
                     onChange={(e) => setArticleQuery(e.target.value)}
-                    placeholder="Search articles..."
-                    aria-label="Search articles"
+                    placeholder={t("Search articles...")}
+                    aria-label={t("Search articles")}
                   />
-                  <button type="submit" className="chip-btn">Search</button>
+                  <button type="submit" className="chip-btn">{t("Search")}</button>
                 </form>
               </div>
               <div className="grid-3">
                 {initialLoading ? (
-                  <LoadingNotice label="Loading published articles…" />
+                  <LoadingNotice label={t("Loading published articles…")} />
                 ) : articles.length ? pagedArticles.pageItems.map((art) => (
                   <article className="card" key={art._id}>
-                    <span className="tag">{art.category || 'Science'}</span>
-                    <h3>{art.title === 'Tamil Nadu Science Forum: Four Decades of Science for the People'
+                    <span className="tag">{t(art.category || 'Science')}</span>
+                    <h3>{t(art.title === 'Tamil Nadu Science Forum: Four Decades of Science for the People'
                       ? 'Four Decades of the Tamil Nadu Science Forum'
-                      : art.title}</h3>
-                    <p>{excerpt(art.abstract)}</p>
+                      : art.title)}</h3>
+                    <p>{excerpt(t(art.abstract))}</p>
                     <div className="card-foot">
-                      <span>{formatDate(art.publishedAt)}</span>
+                      <span>{formatDate(art.publishedAt, tamil ? 'ta-IN' : 'en-IN')}</span>
                       <div className="row-actions">
                         {art.pdfUrl ? <a href={art.pdfUrl} target="_blank" rel="noopener noreferrer">PDF</a> : null}
                         <button
@@ -1552,32 +1556,32 @@ function App() {
                             window.history.pushState({}, '', `/article/${encodeURIComponent(art.slug)}`);
                           }}
                         >
-                          Read <ArrowUpRight size={13} />
+                          {t("Read")} <ArrowUpRight size={13} />
                         </button>
                       </div>
                     </div>
                   </article>
-                )) : <p className="muted">No published articles yet. Published articles from the Admin Dashboard will appear here.</p>}
+                )) : <p className="muted">{t("No published articles yet. Published articles from the Admin Dashboard will appear here.")}</p>}
               </div>
-              <Pagination {...pagedArticles} label="Articles pagination" />
+              <Pagination t={t} {...pagedArticles} label={t("Articles pagination")} />
 
               {issues.length > 0 && (
                 <div style={{ marginTop: 24 }}>
-                  <h3>Journal Issues</h3>
+                  <h3>{t("Journal Issues")}</h3>
                   <div className="grid-3">
                     {pagedIssues.pageItems.map((iss) => (
                       <div className="card" key={iss._id}>
-                        <span className="tag">{iss.magazine || 'TNSF'} · Vol {iss.volume}, Issue {iss.issueNumber}</span>
-                        <h3>{iss.title}</h3>
-                        <p>{iss.description || `Year ${iss.year}`}</p>
+                        <span className="tag">{t(iss.magazine || 'TNSF')} {t("· Vol")} {iss.volume}{t(", Issue")} {iss.issueNumber}</span>
+                        <h3>{t(iss.title)}</h3>
+                        <p>{t(iss.description || `Year ${iss.year}`)}</p>
                         <div className="card-foot">
-                          <span>Year: {iss.year}</span>
+                          <span>{t("Year:")} {iss.year}</span>
                           {iss.pdfUrl ? <a href={iss.pdfUrl} target="_blank" rel="noopener noreferrer">PDF <ExternalLink size={13} /></a> : null}
                         </div>
                       </div>
                     ))}
                   </div>
-                  <Pagination {...pagedIssues} label="Journal issues pagination" />
+                  <Pagination t={t} {...pagedIssues} label={t("Journal issues pagination")} />
                 </div>
               )}
             </section>
@@ -2636,28 +2640,28 @@ function App() {
         {activeView !== 'academy' && activeView !== 'shop' && <section id="contact" className="section section-alt">
           <div className="grid-2">
             <div className="card">
-              <span className="tag"><Users size={12} /> SIX-ROLE ACCESS MODEL</span>
-              <h3>Platform Account Roles</h3>
-              <p className="muted">Public sign-up supports Student, Teacher / Educator, Researcher / Scientist, and Educationalist. Admin and Super Admin accounts are restricted.</p>
+              <span className="tag"><Users size={12} /> {t("SIX-ROLE ACCESS MODEL")}</span>
+              <h3>{t("Platform Account Roles")}</h3>
+              <p className="muted">{t("Public sign-up supports Student, Teacher / Educator, Researcher / Scientist, and Educationalist. Admin and Super Admin accounts are restricted.")}</p>
               {ROLE_CAPABILITIES.map((r) => (
                 <div key={r.role} style={{ padding: '6px 0', borderBottom: '1px solid #eef2f6', fontSize: 13 }}>
-                  <strong>{r.label}:</strong> {r.permissions}
+                  <strong>{t(r.label)}:</strong> {t(r.permissions)}
                 </div>
               ))}
             </div>
 
             <div className="card">
-              <span className="tag"><Compass size={12} /> OFFICIAL CONTACT</span>
-              <h3>TNSF State Centre contact (district contact pending verification)</h3>
-              <p><strong>Address:</strong> {OFFICIAL_TNSF.address}</p>
-              <p><strong>Phone:</strong> {OFFICIAL_TNSF.phone}</p>
-              <p><strong>Email:</strong> {OFFICIAL_TNSF.email} · {OFFICIAL_TNSF.stateCenterEmail}</p>
+              <span className="tag"><Compass size={12} /> {t("OFFICIAL CONTACT")}</span>
+              <h3>{t("TNSF State Centre contact (district contact pending verification)")}</h3>
+              <p><strong>{t("Address:")}</strong> {OFFICIAL_TNSF.address}</p>
+              <p><strong>{t("Phone:")}</strong> {OFFICIAL_TNSF.phone}</p>
+              <p><strong>{t("Email:")}</strong> {OFFICIAL_TNSF.email} · {OFFICIAL_TNSF.stateCenterEmail}</p>
               <div className="row-actions" style={{ marginTop: 10 }}>
                 <a className="btn primary" href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">
-                  Visit tnsf.co.in <ExternalLink size={15} />
+                  {t("Visit tnsf.co.in")} <ExternalLink size={15} />
                 </a>
                 <a className="btn ghost" href={OFFICIAL_TNSF.subscriptionsUrl} target="_blank" rel="noopener noreferrer">
-                  Magazines &amp; Subscriptions <ExternalLink size={15} />
+                  {t("Magazines & Subscriptions")} <ExternalLink size={15} />
                 </a>
               </div>
             </div>
@@ -2668,27 +2672,27 @@ function App() {
       <footer>
         <div className="footer-grid">
           <div>
-            <h3>{OFFICIAL_TNSF.nameEn}</h3>
-            <p className="tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.taglineTa}</p>
-            <p>State centre: {OFFICIAL_TNSF.address}</p>
+            <h3>{tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn}</h3>
+            {!isHome && <p className="tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.taglineTa}</p>}
+            <p>{t("State centre:")} {OFFICIAL_TNSF.address}</p>
           </div>
           <div>
-            <h3>Official Reference Links</h3>
-            <a href="/shop">TNSF Coimbatore Bookshop</a>
-            <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">TNSF Official Website</a>
-            <a href={OFFICIAL_TNSF.subscriptionsUrl} target="_blank" rel="noopener noreferrer">Magazines &amp; Subscriptions</a>
-            <a href={OFFICIAL_TNSF.publicationsUrl} target="_blank" rel="noopener noreferrer">Publications</a>
-            <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">Thulir Talent Test</a>
+            <h3>{t("Official Reference Links")}</h3>
+            <a href="/shop">{t("TNSF Coimbatore Bookshop")}</a>
+            <a href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">{t("TNSF Official Website")}</a>
+            <a href={OFFICIAL_TNSF.subscriptionsUrl} target="_blank" rel="noopener noreferrer">{t("Magazines & Subscriptions")}</a>
+            <a href={OFFICIAL_TNSF.publicationsUrl} target="_blank" rel="noopener noreferrer">{t("Publications")}</a>
+            <a href={OFFICIAL_TNSF.talentTestUrl} target="_blank" rel="noopener noreferrer">{t("Thulir Talent Test")}</a>
           </div>
           <div>
-            <h3>Contact Channels</h3>
-            <p>Phone: {OFFICIAL_TNSF.phone}</p>
-            <p>Email: {OFFICIAL_TNSF.email}</p>
-            <p>State Center: {OFFICIAL_TNSF.stateCenterEmail}</p>
+            <h3>{t("Contact Channels")}</h3>
+            <p>{t("Phone:")} {OFFICIAL_TNSF.phone}</p>
+            <p>{t("Email:")} {OFFICIAL_TNSF.email}</p>
+            <p>{t("State Center:")} {OFFICIAL_TNSF.stateCenterEmail}</p>
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} {OFFICIAL_TNSF.nameEn} Platform</span>
+          <span>© {new Date().getFullYear()} {tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn} {t("Platform")}</span>
         </div>
       </footer>
 

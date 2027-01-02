@@ -1,0 +1,46 @@
+.home-language {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #7596a8;
+  border-radius: 8px;
+  padding: 3px;
+  color: white;
+}
+.home-language svg { margin: 0 5px; }
+.home-language button {
+  padding: 4px 10px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.home-language button:hover { background: #25536b; }
+.home-language button[aria-pressed="true"] { background: #ffcf78; color: #072a42; }
+.home-language button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.page[lang="ta"] { overflow-wrap: anywhere; line-height: 1.8; }
+.page[lang="ta"] .forum-story :is(h1,h2,h3),
+.page[lang="ta"] .brand b,
+.page[lang="ta"] .eyebrow {
+  font-family: var(--font-tamil);
+  letter-spacing: normal;
+  line-height: 1.55;
+}
+.page[lang="ta"] .forum-story h1 { font-size: clamp(26px,3.1vw,44px); }
+.page[lang="ta"] .forum-story h2 { font-size: clamp(21px,2.1vw,30px); }
+.page[lang="ta"] .nav { column-gap: 11px; row-gap: 3px; }
+.page[lang="ta"] .nav button { line-height: 1.6; }
+.page[lang="ta"] .brand { min-width: min(205px,68vw); }
+.page[lang="ta"] .brand b { font-size: 14px; }
+.page[lang="ta"] .fs-motto strong { letter-spacing: normal; font-size: 14px; }
+.page[lang="ta"] .timeline-year { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .home-language { order: -1; }
+  .page[lang="ta"] .nav.open { max-height: 65vh; overflow-y: auto; }
+}
+#publications .search-box { max-width: 100%; }
+#publications .search-box input { flex: 1 1 auto; min-width: 0; width: 14rem; }
+#publications .search-box button { flex: none; }
