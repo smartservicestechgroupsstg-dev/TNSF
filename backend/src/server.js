@@ -1032,18 +1032,29 @@ app.get('/api/community/posts', optionalAuth, async (req, res, next) => {
     const values = [viewerKey];
     const where = ["p.moderation_status = 'approved'"];
     if (req.query.topic && req.query.topic !== 'All') { values.push(String(req.query.topic).slice(0, 80)); where.push("p.topic = $" + values.length); }
-    const result = await query(`
-      SELECT p.id AS "_id", p.title, p.body, p.topic, p.author_id AS "authorId",
-             p.author_name AS "authorName", p.author_role AS "authorRole",
-             p.author_verified AS "authorVerified", p.moderation_status AS "moderationStatus",
-             p.shares_count AS "sharesCount", p.created_at AS "createdAt", p.updated_at AS "updatedAt",
-             (SELECT COUNT(*)::int FROM post_likes l WHERE l.post_id = p.id) AS "likesCount",
-             (($1::text <> '') AND EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.voter_key = $1::text)) AS "likedByMe",
-             COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
-                       FROM post_comments c WHERE c.post_id = p.id), '[]'::jsonb) AS comments
-        FROM community_posts p WHERE ${where.join(' AND ')}
-       ORDER BY p.created_at DESC LIMIT 60`, values);
-    res.json({ items: result.rows });
+    const [result, ranking] = await Promise.all([
+      query(`
+        SELECT p.id AS "_id", p.title, p.body, p.topic, p.author_id AS "authorId",
+               p.author_name AS "authorName", p.author_role AS "authorRole",
+               p.author_verified AS "authorVerified", p.moderation_status AS "moderationStatus",
+               p.shares_count AS "sharesCount", p.created_at AS "createdAt", p.updated_at AS "updatedAt",
+               (SELECT COUNT(*)::int FROM post_likes l WHERE l.post_id = p.id) AS "likesCount",
+               (($1::text <> '') AND EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.voter_key = $1::text)) AS "likedByMe",
+               COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'authorName', c.author_name, 'authorRole', c.author_role, 'body', c.body, 'createdAt', c.created_at) ORDER BY c.created_at)
+                         FROM post_comments c WHERE c.post_id = p.id), '[]'::jsonb) AS comments
+          FROM community_posts p WHERE ${where.join(' AND ')}
+         ORDER BY p.created_at DESC LIMIT 60`, values),
+      query(`
+        SELECT p.id AS "_id", p.title, p.topic, p.author_name AS "authorName",
+               COALESCE(l.likes, 0)::int AS "likesCount", p.shares_count AS "sharesCount",
+               (COALESCE(l.likes, 0) + p.shares_count)::int AS "score"
+          FROM community_posts p
+          LEFT JOIN LATERAL (SELECT COUNT(*)::int AS likes FROM post_likes pl WHERE pl.post_id = p.id) l ON TRUE
+         WHERE p.moderation_status = 'approved'
+         ORDER BY (COALESCE(l.likes, 0) + p.shares_count) DESC, COALESCE(l.likes, 0) DESC, p.shares_count DESC, p.created_at DESC
+         LIMIT 10`)
+    ]);
+    res.json({ items: result.rows, ranking: ranking.rows });
   } catch (e) { next(e); }
 });
 

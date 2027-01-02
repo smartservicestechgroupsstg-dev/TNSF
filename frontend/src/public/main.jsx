@@ -252,6 +252,42 @@ function ContestEntries({ contestId, entries }) {
   );
 }
 
+function RankingBoard({ id, title, legend, rows, meta }) {
+  if (!rows.length) return null;
+  return (
+    <div className="ranking-board" id={id}>
+      <div className="ranking-head">
+        <div>
+          <p className="eyebrow">TOP RANKING</p>
+          <h3>{title}</h3>
+        </div>
+        <span className="ranking-legend">{legend}</span>
+      </div>
+      <ol className="ranking-list">
+        {rows.map((item, idx) => {
+          const likes = item.likesCount || 0;
+          const shares = item.sharesCount || 0;
+          const score = likes + shares;
+          return (
+            <li className={`ranking-row${idx < 3 ? ` rank-${idx + 1}` : ''}`} key={item._id}>
+              <span className="ranking-pos" aria-label={`Rank ${idx + 1}`}>{idx + 1}</span>
+              <div className="ranking-info">
+                <strong>{item.title}</strong>
+                <span className="ranking-meta">{meta(item)}</span>
+              </div>
+              <div className="ranking-stats">
+                <span className="ranking-stat" title="Likes"><Heart size={13} /> {likes} <span className="ranking-stat-label">{likes === 1 ? 'like' : 'likes'}</span></span>
+                <span className="ranking-stat" title="Shares"><Share2 size={13} /> {shares} <span className="ranking-stat-label">{shares === 1 ? 'share' : 'shares'}</span></span>
+                <span className="ranking-score" title="Total likes + shares">{score} {score === 1 ? 'pt' : 'pts'}</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeView, setActiveView] = useState(getViewFromUrl);
@@ -312,7 +348,6 @@ function App() {
   const [videoCategory, setVideoCategory] = useState('All');
   const [videoUpload, setVideoUpload] = useState({ title: '', description: '', category: 'Physics', videoUrl: '', contestId: '' });
   const [videoFeedback, setVideoFeedback] = useState('');
-  const [videoRanking, setVideoRanking] = useState([]);
 
   const [contests, setContests] = useState([]);
   const [contestSubmissions, setContestSubmissions] = useState([]);
@@ -432,7 +467,6 @@ function App() {
       if (vidRes.ok) {
         const d = await safeJson(vidRes);
         setVideos(Array.isArray(d.items) ? d.items : []);
-        setVideoRanking(Array.isArray(d.ranking) ? d.ranking : []);
       }
       if (conRes.ok) {
         const d = await safeJson(conRes);
@@ -721,6 +755,20 @@ function App() {
   const filteredPosts = useMemo(() => {
     return posts.filter((p) => postTopic === 'All' || p.topic === postTopic);
   }, [posts, postTopic]);
+
+  const videoTopRanking = useMemo(() => [...videos]
+    .sort((a, b) => ((b.likesCount || 0) + (b.sharesCount || 0)) - ((a.likesCount || 0) + (a.sharesCount || 0))
+      || (b.likesCount || 0) - (a.likesCount || 0)
+      || (b.sharesCount || 0) - (a.sharesCount || 0)
+      || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    .slice(0, 10), [videos]);
+
+  const communityTopRanking = useMemo(() => [...posts]
+    .sort((a, b) => ((b.likesCount || 0) + (b.sharesCount || 0)) - ((a.likesCount || 0) + (a.sharesCount || 0))
+      || (b.likesCount || 0) - (a.likesCount || 0)
+      || (b.sharesCount || 0) - (a.sharesCount || 0)
+      || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0))
+    .slice(0, 10), [posts]);
 
   const programCategories = useMemo(
     () => ['All', ...Array.from(new Set(programs.map((p) => p.category).filter(Boolean)))],
@@ -2161,37 +2209,6 @@ function App() {
             </div>
 
             {activeView === 'videos' && (<>
-            {videoRanking.length > 0 && (
-              <div className="ranking-board" id="video-ranking">
-                <div className="ranking-head">
-                  <div>
-                    <p className="eyebrow">TOP RANKING</p>
-                    <h3>Most Liked &amp; Shared Short Videos</h3>
-                  </div>
-                  <span className="ranking-legend">Ranked by total likes + shares</span>
-                </div>
-                <ol className="ranking-list">
-                  {videoRanking.map((v, idx) => {
-                    const score = (v.likesCount || 0) + (v.sharesCount || 0);
-                    return (
-                      <li className={`ranking-row${idx < 3 ? ` rank-${idx + 1}` : ''}`} key={v._id}>
-                        <span className="ranking-pos" aria-label={`Rank ${idx + 1}`}>{idx + 1}</span>
-                        <div className="ranking-info">
-                          <strong>{v.title}</strong>
-                          <span className="ranking-meta">{v.creatorName} · {v.category}</span>
-                        </div>
-                        <div className="ranking-stats">
-                          <span className="ranking-stat" title="Likes"><Heart size={13} /> {v.likesCount || 0} <span className="ranking-stat-label">{(v.likesCount || 0) === 1 ? 'like' : 'likes'}</span></span>
-                          <span className="ranking-stat" title="Shares"><Share2 size={13} /> {v.sharesCount || 0} <span className="ranking-stat-label">{(v.sharesCount || 0) === 1 ? 'share' : 'shares'}</span></span>
-                          <span className="ranking-score" title="Total likes + shares">{score} {score === 1 ? 'pt' : 'pts'}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            )}
-
             {currentUser ? (<form className="form-card" id="video-submit-form" onSubmit={submitShortVideo}>
               <h3>Submit an Educational Short Video (YouTube Link)</h3>
               <div className="form-grid">
@@ -2305,6 +2322,21 @@ function App() {
 
             {/* CONTESTS & LEADERBOARD */}
             {activeView === 'contests' && (
+            <>
+            <RankingBoard
+              id="video-ranking"
+              title="Most Liked & Shared Short Videos"
+              legend="Ranked by total likes + shares"
+              rows={videoTopRanking}
+              meta={(v) => `${v.creatorName} · ${v.category}`}
+            />
+            <RankingBoard
+              id="community-ranking"
+              title="Most Liked & Shared Community Posts"
+              legend="Ranked by total likes + shares"
+              rows={communityTopRanking}
+              meta={(p) => `${p.authorName} · ${p.topic}`}
+            />
             <div>
               <p className="muted" style={{ marginBottom: 12 }}>
                 To enter a contest, submit a YouTube short video from the Short Videos page and select the contest there.{' '}
@@ -2341,6 +2373,7 @@ function App() {
               </div>
               <Pagination {...pagedContests} label="Contests pagination" />
             </div>
+            </>
             )}
           </section>
         )}
