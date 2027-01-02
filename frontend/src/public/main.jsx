@@ -1152,7 +1152,7 @@ function App() {
         {dataError && activeView !== 'shop' && <div className="banner-notice" role="alert">{dataError} <button type="button" className="chip-btn" onClick={() => loadAllData(articleQuery)}>Retry</button></div>}
         {/* HERO & TNSF CORE CLONE SECTIONS */}
         {(activeView === 'all' || activeView === 'science') && (
-          <section className="hero">
+          <section className="hero" style={activeView === 'all' ? { display: 'block' } : undefined}>
             <div>
               <p className="eyebrow tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.nameEn}</p>
               <h1>{activeView === 'science' && <>{OFFICIAL_TNSF.taglineEn}.<br /></>}<em>Inquiry, Research &amp; Learning.</em></h1>
@@ -1168,17 +1168,19 @@ function App() {
                 </a>
               </div>
             </div>
-            <div className="hero-panel">
-              <span className="tag">PLATFORM SNAPSHOT</span>
-              <h2>Science &amp; Education Hub</h2>
-              <p>Explore science, education, research and community activities in Coimbatore.</p>
-              <div className="kpi-mini" aria-busy={initialLoading}>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.publishedArticles || articles.length)}</b><span>Published Articles</span></div>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.indexedJournals || journals.length)}</b><span>Science Journals</span></div>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.totalFeedItems || scienceFeed.length)}</b><span>Science Feed Items</span></div>
-                <div className="kpi-box"><b>{renderKpi(videos.length)}</b><span>Short Videos</span></div>
+            {activeView === 'science' && (
+              <div className="hero-panel">
+                <span className="tag">PLATFORM SNAPSHOT</span>
+                <h2>Science &amp; Education Hub</h2>
+                <p>Explore science, education, research and community activities in Coimbatore.</p>
+                <div className="kpi-mini" aria-busy={initialLoading}>
+                  <div className="kpi-box"><b>{renderKpi(scienceStats.publishedArticles || articles.length)}</b><span>Published Articles</span></div>
+                  <div className="kpi-box"><b>{renderKpi(scienceStats.indexedJournals || journals.length)}</b><span>Science Journals</span></div>
+                  <div className="kpi-box"><b>{renderKpi(scienceStats.totalFeedItems || scienceFeed.length)}</b><span>Science Feed Items</span></div>
+                  <div className="kpi-box"><b>{renderKpi(videos.length)}</b><span>Short Videos</span></div>
+                </div>
               </div>
-            </div>
+            )}
           </section>
         )}
 
