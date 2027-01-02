@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, CalendarDays, Check, Clock,
-  Image as ImageIcon, Landmark, Languages, MapPin, MonitorPlay, Phone,
+  Image as ImageIcon, Landmark, MapPin, MonitorPlay, Phone,
 } from 'lucide-react';
 import { ACADEMY_NAME } from '../academy.js';
 import { contacts, copy, directions, poster, report, sundayEnd } from './data/academy.js';
@@ -40,8 +40,7 @@ function AcademyProfile({ profile, t }) {
   );
 }
 
-export default function AcademyPage({ profile, onOpportunities }) {
-  const [lang, setLang] = useState('en');
+export default function AcademyPage({ profile, onOpportunities, lang = 'en' }) {
   const t = copy[lang];
   const [ended, setEnded] = useState(() => Date.now() >= sundayEnd);
 
@@ -65,9 +64,6 @@ export default function AcademyPage({ profile, onOpportunities }) {
         <div className="ak-intro">
           <div className="ak-tools">
             <span>{t.subject}</span>
-            <button type="button" lang={lang === 'en' ? 'ta' : 'en'} onClick={() => setLang(lang === 'en' ? 'ta' : 'en')}>
-              <Languages size={16} aria-hidden="true" /> {lang === 'en' ? 'தமிழ்' : 'English'}
-            </button>
           </div>
           <h1>{t.name} <em>{t.suffix}</em></h1>
           <p>{ended ? t.after : t.intro}</p>

@@ -39,7 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import './style.css';
-import { useHomeLanguage, HomeLanguage } from './HomeLanguage.jsx';
+import { useSiteLanguage, LanguageButton } from './HomeLanguage.jsx';
 import ForumStory from './ForumStory.jsx';
 import { ACADEMY_PATH, isAnuAcademy } from '../academy.js';
 import Bookshop from '../shop/Bookshop.jsx';
@@ -233,17 +233,17 @@ function MemberGroup({ title, items, t }) {
   );
 }
 
-function RankingBoard({ id, title, legend, rows, meta, pageSize = 5 }) {
+function RankingBoard({ t, id, title, legend, rows, meta, pageSize = 5 }) {
   const pager = usePagination(rows, pageSize, id);
   if (!rows.length) return null;
   return (
     <div className="ranking-board" id={id}>
       <div className="ranking-head">
         <div>
-          <p className="eyebrow">TOP RANKING</p>
-          <h3>{title}</h3>
+          <p className="eyebrow">{t('Top ranking')}</p>
+          <h3>{t(title)}</h3>
         </div>
-        <span className="ranking-legend">{legend}</span>
+        <span className="ranking-legend">{t(legend)}</span>
       </div>
       <ol className="ranking-list">
         {pager.pageItems.map((item, idx) => {
@@ -259,15 +259,15 @@ function RankingBoard({ id, title, legend, rows, meta, pageSize = 5 }) {
                 <span className="ranking-meta">{meta(item)}</span>
               </div>
               <div className="ranking-stats">
-                <span className="ranking-stat" title="Likes"><Heart size={13} /> {likes} <span className="ranking-stat-label">{likes === 1 ? 'like' : 'likes'}</span></span>
-                <span className="ranking-stat" title="Shares"><Share2 size={13} /> {shares} <span className="ranking-stat-label">{shares === 1 ? 'share' : 'shares'}</span></span>
-                <span className="ranking-score" title="Total likes + shares">{score} {score === 1 ? 'pt' : 'pts'}</span>
+                <span className="ranking-stat" title="Likes"><Heart size={13} /> {likes} <span className="ranking-stat-label">{t(likes === 1 ? 'like' : 'likes')}</span></span>
+                <span className="ranking-stat" title="Shares"><Share2 size={13} /> {shares} <span className="ranking-stat-label">{t(shares === 1 ? 'share' : 'shares')}</span></span>
+                <span className="ranking-score" title="Total likes + shares">{score} {t(score === 1 ? 'pt' : 'pts')}</span>
               </div>
             </li>
           );
         })}
       </ol>
-      <Pagination {...pager} label={`${title} pagination`} />
+      <Pagination t={t} {...pager} label={t(title)} />
     </div>
   );
 }
@@ -300,10 +300,10 @@ function App() {
   const [issues, setIssues] = useState([]);
   const [articleQuery, setArticleQuery] = useState('');
   const [selectedArticleSlug, setSelectedArticleSlug] = useState(getArticleSlugFromUrl);
-  const isHome = activeView === 'all' && !selectedArticleSlug;
-  const { t, tamil, chooseLanguage } = useHomeLanguage(isHome);
   const [dataError, setDataError] = useState('');
   const fromShop = new URLSearchParams(window.location.search).get('from') === 'shop';
+  const showLanguage = selectedArticleSlug ? !fromShop : activeView !== 'shop';
+  const { t, tamil, chooseLanguage } = useSiteLanguage(showLanguage);
   const [detailStatus, setDetailStatus] = useState('Loading article…');
   const [articleDetail, setArticleDetail] = useState(null);
 
@@ -1125,7 +1125,7 @@ function App() {
 
   if (selectedArticleSlug) {
     return (
-      <div className="page">
+      <div className="page" lang={tamil ? 'ta' : 'en'}>
         <header className="site-header" ref={headerRef}>
           <div className="top">
             <button
@@ -1137,41 +1137,42 @@ function App() {
                 navigateView('all');
               }}
             >
-              <ChevronLeft size={16} /> Back to {fromShop ? 'free articles' : 'TNSF Platform'}
+              <ChevronLeft size={16} /> {fromShop ? 'Back to free articles' : t('Back to TNSF Platform')}
             </button>
+            {showLanguage && <LanguageButton tamil={tamil} chooseLanguage={chooseLanguage} />}
           </div>
           <div className="tricolor" aria-hidden="true" />
         </header>
         <main className="section">
           {!articleDetail ? (
             <div className="card">
-              <h2>Article detail</h2>
-              <p className="muted">{detailStatus}</p>
+              <h2>{t("Article detail")}</h2>
+              <p className="muted">{t(detailStatus)}</p>
             </div>
           ) : (
             <article className="card">
-              <span className="tag">{articleDetail.category || 'Science'}</span>
-              <h1>{articleDetail.title}</h1>
+              <span className="tag">{t(articleDetail.category || 'Science')}</span>
+              <h1>{t(articleDetail.title)}</h1>
               <p className="muted">
                 {formatDate(articleDetail.publishedAt)} · {(articleDetail.authors || []).map((a) => a.name).join(', ') || 'Author not listed'}
               </p>
-              <h3>Abstract</h3>
-              <p>{articleDetail.abstract}</p>
+              <h3>{t("Abstract")}</h3>
+              <p>{t(articleDetail.abstract)}</p>
               {(articleDetail.memberPublication || fromShop) && (articleDetail.manuscriptUrl || articleDetail.fullText) && <>
-                <h3>Manuscript</h3>
+                <h3>{t("Manuscript")}</h3>
                 {articleDetail.manuscriptUrl ? (
                   <p><a className="btn primary" href={articleDetail.manuscriptUrl} target="_blank" rel="noopener noreferrer">
-                    Open manuscript in Google Drive <ExternalLink size={15} />
+                    {t("Open manuscript in Google Drive")} <ExternalLink size={15} />
                   </a></p>
                 ) : null}
                 {articleDetail.fullText ? <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{articleDetail.fullText}</p> : null}
               </>}
-              {articleDetail.keywords?.length ? <p><strong>Keywords:</strong> {articleDetail.keywords.join(', ')}</p> : null}
-              {articleDetail.doi ? <p><strong>DOI:</strong> {articleDetail.doi}</p> : null}
-              {articleDetail.license ? <p><strong>License:</strong> {articleDetail.license}</p> : null}
+              {articleDetail.keywords?.length ? <p><strong>{t("Keywords:")}</strong> {articleDetail.keywords.join(', ')}</p> : null}
+              {articleDetail.doi ? <p><strong>{t("DOI:")}</strong> {articleDetail.doi}</p> : null}
+              {articleDetail.license ? <p><strong>{t("License:")}</strong> {articleDetail.license}</p> : null}
               {articleDetail.pdfUrl ? (
                 <a className="btn primary" href={articleDetail.pdfUrl} target="_blank" rel="noopener noreferrer">
-                  Open PDF Resource <ExternalLink size={15} />
+                  {t("Open PDF Resource")} <ExternalLink size={15} />
                 </a>
               ) : null}
             </article>
@@ -1209,7 +1210,7 @@ function App() {
           <span>
             <strong>{tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn}</strong>
           </span>
-          {isHome && <HomeLanguage tamil={tamil} chooseLanguage={chooseLanguage} />}
+          {showLanguage && <LanguageButton tamil={tamil} chooseLanguage={chooseLanguage} />}
           <div className="topbar-actions">
             <span>{OFFICIAL_TNSF.phone}</span>
             <button type="button" className="pill-btn" onClick={() => setShowNotifs((s) => !s)}>
@@ -1252,8 +1253,8 @@ function App() {
             <img className="brand-logo" src="/tnsf-logo.png" alt={t("Tamil Nadu Science Forum logo")} />
             <span>
               <b>{t("TNSF COIMBATORE")}</b>
-              {activeView !== 'all' && <small>{OFFICIAL_TNSF.taglineEn}</small>}
-              {!isHome && <small className="brand-tamil tamil" lang="ta">{OFFICIAL_TNSF.taglineTa}</small>}
+              {activeView !== 'all' && !tamil && <small>{OFFICIAL_TNSF.taglineEn}</small>}
+              {!showLanguage && <small className="brand-tamil tamil" lang="ta">{OFFICIAL_TNSF.taglineTa}</small>}
             </span>
           </button>
 
@@ -1336,29 +1337,29 @@ function App() {
         {activeView === 'science' && (
           <section className="hero">
             <div>
-              <p className="eyebrow tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.nameEn}</p>
-              <h1>{OFFICIAL_TNSF.taglineEn}.<br /><em>Inquiry, Research &amp; Learning.</em></h1>
+              <p className="eyebrow">{tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn}</p>
+              <h1>{tamil ? OFFICIAL_TNSF.taglineTa : OFFICIAL_TNSF.taglineEn}.<br /><em>{t("Inquiry, Research & Learning.")}</em></h1>
               <p className="lead">
-                Coimbatore district science education project, open-access articles, science dashboard, live science feed, exams &amp; opportunities, journals, community discussions, live webinars, short science videos, and video contests.
+                {t("Coimbatore district science education project, open-access articles, science dashboard, live science feed, exams & opportunities, journals, community discussions, live webinars, short science videos, and video contests.")}
               </p>
               <div className="actions">
-                <a className="btn primary" href="#publications" onClick={handleExplorePublications}>Explore Publications <ArrowUpRight size={16} /></a>
-                <a className="btn secondary" href="/shop"><BookOpen size={16} /> Bookshop</a>
-                <button type="button" className="btn ghost" onClick={() => navigateView('science')}>Science Dashboard &amp; Feed</button>
+                <a className="btn primary" href="#publications" onClick={handleExplorePublications}>{t("Explore Publications")} <ArrowUpRight size={16} /></a>
+                <a className="btn secondary" href="/shop"><BookOpen size={16} /> {t("Bookshop")}</a>
+                <button type="button" className="btn ghost" onClick={() => navigateView('science')}>{t("Science Dashboard & Feed")}</button>
                 <a className="btn secondary" href={OFFICIAL_TNSF.homeUrl} target="_blank" rel="noopener noreferrer">
                   tnsf.co.in <ExternalLink size={15} />
                 </a>
               </div>
             </div>
             <div className="hero-panel">
-              <span className="tag">PLATFORM SNAPSHOT</span>
-              <h2>Science &amp; Education Hub</h2>
-              <p>Explore science, education, research and community activities in Coimbatore.</p>
+              <span className="tag">{t("PLATFORM SNAPSHOT")}</span>
+              <h2>{t("Science & Education Hub")}</h2>
+              <p>{t("Explore science, education, research and community activities in Coimbatore.")}</p>
               <div className="kpi-mini" aria-busy={initialLoading}>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.publishedArticles || articles.length)}</b><span>Published Articles</span></div>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.indexedJournals || journals.length)}</b><span>Science Journals</span></div>
-                <div className="kpi-box"><b>{renderKpi(scienceStats.totalFeedItems || scienceFeed.length)}</b><span>Science Feed Items</span></div>
-                <div className="kpi-box"><b>{renderKpi(videos.length)}</b><span>Short Videos</span></div>
+                <div className="kpi-box"><b>{renderKpi(scienceStats.publishedArticles || articles.length)}</b><span>{t("Published Articles")}</span></div>
+                <div className="kpi-box"><b>{renderKpi(scienceStats.indexedJournals || journals.length)}</b><span>{t("Science Journals")}</span></div>
+                <div className="kpi-box"><b>{renderKpi(scienceStats.totalFeedItems || scienceFeed.length)}</b><span>{t("Science Feed Items")}</span></div>
+                <div className="kpi-box"><b>{renderKpi(videos.length)}</b><span>{t("Short Videos")}</span></div>
               </div>
             </div>
           </section>
@@ -1606,9 +1607,9 @@ function App() {
           <section className="section section-alt" id="science-dashboard">
             <div className="section-head">
               <div>
-                <p className="eyebrow">SCIENCE DASHBOARD &amp; LIVE SCIENCE FEED</p>
-                <h2>Scientific Disciplines, Research Overview &amp; Verified Updates</h2>
-                <p className="muted">Live science news is fetched on the server from NASA, ScienceDaily, Phys.org, Nature and WHO with caching and timeouts. Each item shows its publisher, date and original source link. If a source is offline, existing items stay and empty sections show a clean message.</p>
+                <p className="eyebrow">{t("SCIENCE DASHBOARD & LIVE SCIENCE FEED")}</p>
+                <h2>{t("Scientific Disciplines, Research Overview & Verified Updates")}</h2>
+                <p className="muted">{t("Live science news is fetched on the server from NASA, ScienceDaily, Phys.org, Nature and WHO with caching and timeouts. Each item shows its publisher, date and original source link. If a source is offline, existing items stay and empty sections show a clean message.")}</p>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -1616,22 +1617,22 @@ function App() {
                   type="search"
                   value={feedQuery}
                   onChange={(e) => setFeedQuery(e.target.value)}
-                  placeholder="Filter science updates..."
-                  aria-label="Filter science updates"
+                  placeholder={t("Filter science updates...")}
+                  aria-label={t("Filter science updates")}
                 />
               </div>
             </div>
 
             <div className="grid-2" style={{ marginBottom: 20 }}>
               <div className="card">
-                <h3>Feed Distribution by Discipline</h3>
-                <p className="muted">Counts reflect stored science items across categories in the database.</p>
+                <h3>{t("Feed Distribution by Discipline")}</h3>
+                <p className="muted">{t("Counts reflect stored science items across categories in the database.")}</p>
                 <div className="bar-chart">
                   {initialLoading ? (
-                    <LoadingNotice label="Loading science disciplines…" />
+                    <LoadingNotice label={t("Loading science disciplines…")} />
                   ) : Object.entries(scienceStats.disciplineCounts || {}).map(([cat, count]) => (
                     <div className="bar-row" key={cat}>
-                      <span>{cat}</span>
+                      <span>{t(cat)}</span>
                       <div className="bar-track">
                         <div className="bar-fill" style={{ width: `${Math.round((count / maxDisciplineCount) * 100)}%` }} />
                       </div>
@@ -1641,11 +1642,11 @@ function App() {
                 </div>
               </div>
               <div className="card">
-                <h3>Trending Topics &amp; Research Summary</h3>
-                <p>Track Space &amp; Astronomy (ISRO, NASA), AI &amp; Technology, Physics, Chemistry, Biology, Environment, Experiments, and Research.</p>
+                <h3>{t("Trending Topics & Research Summary")}</h3>
+                <p>{t("Track Space & Astronomy (ISRO, NASA), AI & Technology, Physics, Chemistry, Biology, Environment, Experiments, and Research.")}</p>
                 <div className="row-actions">
-                  {scienceFeed.filter((i) => i.trending).map((t) => (
-                    <span className="tag" key={t._id}>Trending: {t.title}</span>
+                  {scienceFeed.filter((i) => i.trending).map((trend) => (
+                    <span className="tag" key={trend._id}>{t("Trending:")} {t(trend.title)}</span>
                   ))}
                 </div>
               </div>
@@ -1659,36 +1660,36 @@ function App() {
                   className={feedCategory === cat ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setFeedCategory(cat)}
                 >
-                  {cat}
+                  {t(cat)}
                 </button>
               ))}
             </div>
 
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading live science feed…" />
+                <LoadingNotice label={t("Loading live science feed…")} />
               ) : pagedScienceFeed.pageItems.map((item) => (
                 <article className="card" key={item._id}>
-                  <span className="tag">{item.category}{item.isFeedItem ? ' · Live Feed' : ''}</span>
-                  <h3>{item.title}</h3>
+                  <span className="tag">{t(item.category)}{item.isFeedItem ? ' · Live Feed' : ''}</span>
+                  <h3>{t(item.title)}</h3>
                   <p>{item.summary}</p>
                   <div className="card-foot">
                     <span>{item.publisher} · {formatDate(item.publishedAt)}</span>
-                    <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={13} /></a>
+                    <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{t("Source")} <ExternalLink size={13} /></a>
                   </div>
                 </article>
               ))}
               {!initialLoading && !filteredScienceFeed.length && (
                 <p className="muted">
                   {scienceFeed.length
-                    ? 'No science items match this filter.'
-                    : 'No live science items yet. Live feeds refresh automatically every 30 minutes; check back shortly or use Refresh in the Admin Dashboard.'}
+                    ? t('No science items match this filter.')
+                    : t('No live science items yet. Live feeds refresh automatically every 30 minutes; check back shortly or use Refresh in the Admin Dashboard.')}
                 </p>
               )}
             </div>
-            <Pagination {...pagedScienceFeed} label="Science feed pagination" />
+            <Pagination t={t} {...pagedScienceFeed} label={t("Science feed pagination")} />
             <p className="muted" style={{ marginTop: 12 }}>
-              Live sources: {scienceSources.length ? scienceSources.map((s) => s.name).join(', ') : 'not configured'}
+              {t("Live sources:")} {scienceSources.length ? scienceSources.map((s) => s.name).join(', ') : 'not configured'}
               {scienceFeedStatus?.completedAt ? ` · Last refresh: ${formatDate(scienceFeedStatus.completedAt)} · ${scienceFeedStatus.message}` : ''}
             </p>
           </section>
@@ -1698,6 +1699,7 @@ function App() {
 
         {activeView === 'academy' && (
           <AcademyPage
+            lang={tamil ? 'ta' : 'en'}
             profile={academyProfiles.find((p) => p.status === 'published' && isAnuAcademy(p))}
             onOpportunities={() => navigateView('opportunities')}
           />
@@ -1707,8 +1709,8 @@ function App() {
           <section className="section" id="opportunities">
             <div className="section-head">
               <div>
-                <p className="eyebrow">JOBS, FELLOWSHIPS, INTERNSHIPS &amp; EXAMS</p>
-                <h2>Science Opportunities &amp; Government Exam Notifications</h2>
+                <p className="eyebrow">{t("JOBS, FELLOWSHIPS, INTERNSHIPS & EXAMS")}</p>
+                <h2>{t("Science Opportunities & Government Exam Notifications")}</h2>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -1716,8 +1718,8 @@ function App() {
                   type="search"
                   value={oppQuery}
                   onChange={(e) => setOppQuery(e.target.value)}
-                  placeholder="Search exams, jobs, fellowships..."
-                  aria-label="Search opportunities"
+                  placeholder={t("Search exams, jobs, fellowships...")}
+                  aria-label={t("Search opportunities")}
                 />
               </div>
             </div>
@@ -1726,7 +1728,7 @@ function App() {
                 <div className="academy-strip" id="academy">
                   {pagedAcademy.pageItems.map((academy) => (
                     <div className="card academy-card" key={academy._id}>
-                    <span className="tag"><GraduationCap size={12} /> GOVERNMENT EXAMS &amp; JOBS</span>
+                    <span className="tag"><GraduationCap size={12} /> {t("GOVERNMENT EXAMS & JOBS")}</span>
                     <h3>{isAnuAcademy(academy)
                       ? <a href={ACADEMY_PATH}>{academy.name} <ArrowUpRight size={16} /></a>
                       : academy.name}</h3>
@@ -1735,7 +1737,7 @@ function App() {
                     <div className="grid-2 academy-lists">
                       {academy.exams && (
                         <div>
-                          <strong>Exams &amp; Guidance</strong>
+                          <strong>{t("Exams & Guidance")}</strong>
                           <ul className="mini-list">
                             {academy.exams.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => <li key={line}>{line}</li>)}
                           </ul>
@@ -1743,7 +1745,7 @@ function App() {
                       )}
                       {academy.highlights && (
                         <div>
-                          <strong>Highlights</strong>
+                          <strong>{t("Highlights")}</strong>
                           <ul className="mini-list">
                             {academy.highlights.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => <li key={line}>{line}</li>)}
                           </ul>
@@ -1755,44 +1757,44 @@ function App() {
                         {[academy.location, academy.phone, academy.email].filter(Boolean).join(' · ') || 'Details maintained by TNSF Coimbatore'}
                       </span>
                       {academy.websiteUrl && (
-                        <a href={academy.websiteUrl} target="_blank" rel="noopener noreferrer">Visit Academy <ExternalLink size={13} /></a>
+                        <a href={academy.websiteUrl} target="_blank" rel="noopener noreferrer">{t("Visit Academy")} <ExternalLink size={13} /></a>
                       )}
                     </div>
                     </div>
                   ))}
                 </div>
-                <Pagination {...pagedAcademy} label="Academy profiles pagination" />
+                <Pagination t={t} {...pagedAcademy} label={t("Academy profiles pagination")} />
               </>
             )}
             <div className="filter-bar">
-              {['All', 'Government Exam', 'Government Job', 'Research Vacancy', 'Private Science Job', 'Internship', 'Fellowship', 'Scholarship'].map((t) => (
+              {['All', 'Government Exam', 'Government Job', 'Research Vacancy', 'Private Science Job', 'Internship', 'Fellowship', 'Scholarship'].map((kind) => (
                 <button
-                  key={t}
+                  key={kind}
                   type="button"
-                  className={oppType === t ? 'filter-chip active' : 'filter-chip'}
-                  onClick={() => setOppType(t)}
+                  className={oppType === kind ? 'filter-chip active' : 'filter-chip'}
+                  onClick={() => setOppType(kind)}
                 >
-                  {t}
+                  {t(kind)}
                 </button>
               ))}
             </div>
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading opportunities…" />
+                <LoadingNotice label={t("Loading opportunities…")} />
               ) : pagedOpportunities.pageItems.map((op) => {
                 const oppText = String(op.summary || 'Official notification').trim();
                 const oppLong = oppText.length > 140;
                 const oppExpanded = !!expandedOpps[op._id];
                 return (
                 <article className="card opp-card" key={op._id}>
-                  <span className="tag">{op.type}{op.isFeedItem ? ' · Live Feed' : ''}{op.isSampleData ? ' · Sample' : ''}</span>
+                  <span className="tag">{t(op.type)}{op.isFeedItem ? ' · Live Feed' : ''}{op.isSampleData ? ' · Sample' : ''}</span>
                   <h3>{op.title}</h3>
-                  <p><strong>{op.isFeedItem ? 'Source' : 'Organization'}:</strong> {op.organization}{op.location ? ` (${op.location})` : ''}</p>
-                  <p><strong>Eligibility:</strong> {op.eligibility}</p>
+                  <p><strong>{op.isFeedItem ? t('Source') : t('Organization')}:</strong> {op.organization}{op.location ? ` (${op.location})` : ''}</p>
+                  <p><strong>{t("Eligibility:")}</strong> {op.eligibility}</p>
                   {op.deadline ? (
-                    <p><strong>Deadline:</strong> {formatDate(op.deadline)}</p>
+                    <p><strong>{t("Deadline:")}</strong> {formatDate(op.deadline)}</p>
                   ) : op.publishedAt ? (
-                    <p><strong>Published:</strong> {formatDate(op.publishedAt)}</p>
+                    <p><strong>{t("Published:")}</strong> {formatDate(op.publishedAt)}</p>
                   ) : null}
                   <div className="opp-summary">
                     <p>{oppExpanded || !oppLong ? oppText : excerpt(oppText, 140)}</p>
@@ -1803,13 +1805,13 @@ function App() {
                         aria-expanded={oppExpanded}
                         onClick={() => setExpandedOpps((prev) => ({ ...prev, [op._id]: !oppExpanded }))}
                       >
-                        {oppExpanded ? 'Less' : 'More'}
+                        {oppExpanded ? t('Less') : t('More')}
                       </button>
                     )}
                   </div>
                   <div className="card-foot">
                     <a href={op.isFeedItem ? op.sourceUrl || op.applyUrl : op.applyUrl} target="_blank" rel="noopener noreferrer">
-                      {op.isFeedItem ? 'Original Article' : 'Official Link'} <ExternalLink size={13} />
+                      {op.isFeedItem ? t('Original Article') : t('Official Link')} <ExternalLink size={13} />
                     </a>
                   </div>
                 </article>
@@ -1818,15 +1820,15 @@ function App() {
               {!initialLoading && !filteredOpportunities.length && (
                 <p className="muted">
                   {opportunities.length
-                    ? 'No jobs or exam notifications match this filter.'
-                    : 'No jobs or exam notifications are available right now. Admin-published entries and optional live RSS feeds will appear here automatically.'}
+                    ? t('No jobs or exam notifications match this filter.')
+                    : t('No jobs or exam notifications are available right now. Admin-published entries and optional live RSS feeds will appear here automatically.')}
                 </p>
               )}
             </div>
-            <Pagination {...pagedOpportunities} label="Opportunities pagination" />
+            <Pagination t={t} {...pagedOpportunities} label={t("Opportunities pagination")} />
             {opportunityFeed.configured && (
               <p className="muted" style={{ marginTop: 12 }}>
-                Jobs &amp; Exams feed items are keyword-filtered and labelled separately from admin-published notifications.
+                {t("Jobs & Exams feed items are keyword-filtered and labelled separately from admin-published notifications.")}
                 {opportunityFeed.lastSuccessAt ? ` Last feed refresh: ${formatDate(opportunityFeed.lastSuccessAt)}.` : ''}
                 {opportunityFeed.errorCount ? ' Some external feed sources could not be reached; admin entries are still shown.' : ''}
               </p>
@@ -1839,8 +1841,8 @@ function App() {
           <section className="section section-alt" id="journals">
             <div className="section-head">
               <div>
-                <p className="eyebrow">SCIENCE JOURNALS &amp; RESEARCH RESOURCES</p>
-                <h2>Journal Directory</h2>
+                <p className="eyebrow">{t("SCIENCE JOURNALS & RESEARCH RESOURCES")}</p>
+                <h2>{t("Journal Directory")}</h2>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -1848,13 +1850,13 @@ function App() {
                   type="search"
                   value={journalQuery}
                   onChange={(e) => setJournalQuery(e.target.value)}
-                  placeholder="Search journals..."
-                  aria-label="Search journals"
+                  placeholder={t("Search journals...")}
+                  aria-label={t("Search journals")}
                 />
               </div>
             </div>
-            {currentUser ? <div id="journal-submission"><JournalSubmission request={memberRequest} apiBase={API} onPublished={() => loadAllData(articleQuery)} /></div> :
-              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>Sign in to publish a journal article</button></div>}
+            {currentUser ? <div id="journal-submission"><JournalSubmission t={t} request={memberRequest} apiBase={API} onPublished={() => loadAllData(articleQuery)} /></div> :
+              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>{t("Sign in to publish a journal article")}</button></div>}
             <div className="filter-bar">
               {['All', 'Indian', 'International', 'Open-Access', 'Research Report', 'Educational Resource'].map((sc) => (
                 <button
@@ -1863,36 +1865,36 @@ function App() {
                   className={journalScope === sc ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setJournalScope(sc)}
                 >
-                  {sc}
+                  {t(sc)}
                 </button>
               ))}
             </div>
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading journal directory…" />
+                <LoadingNotice label={t("Loading journal directory…")} />
               ) : pagedJournals.pageItems.map((j) => (
                 <article className="card" key={j._id}>
-                  <span className="tag">{j.scope} · {j.accessType || 'Access info'}{j.isFeedItem ? ' · OpenAlex Live Index' : ''}</span>
+                  <span className="tag">{t(j.scope)} · {t(j.accessType || 'Access info')}{j.isFeedItem ? ' · OpenAlex Live Index' : ''}</span>
                   <h3>{j.name}</h3>
-                  <p><strong>Publisher:</strong> {j.publisher}</p>
-                  <p><strong>Discipline:</strong> {j.discipline}</p>
-                  {j.issn ? <p><strong>ISSN:</strong> {j.issn}</p> : null}
+                  <p><strong>{t("Publisher:")}</strong> {j.publisher}</p>
+                  <p><strong>{t("Discipline:")}</strong> {j.discipline}</p>
+                  {j.issn ? <p><strong>{t("ISSN:")}</strong> {j.issn}</p> : null}
                   <p>{j.description}</p>
                   <div className="card-foot">
-                    <span>{j.isFeedItem ? 'Live OpenAlex record' : 'Verified Reference'}</span>
-                    <a href={j.url} target="_blank" rel="noopener noreferrer">Visit Journal <ExternalLink size={13} /></a>
+                    <span>{j.isFeedItem ? t('Live OpenAlex record') : t('Verified Reference')}</span>
+                    <a href={j.url} target="_blank" rel="noopener noreferrer">{t("Visit Journal")} <ExternalLink size={13} /></a>
                   </div>
                 </article>
               ))}
               {!initialLoading && !filteredJournals.length && (
                 <p className="muted">
                   {journals.length
-                    ? 'No journals match this filter.'
-                    : 'No journal entries available yet. OpenAlex live indexing refreshes automatically, and admins can add verified journal records.'}
+                    ? t('No journals match this filter.')
+                    : t('No journal entries available yet. OpenAlex live indexing refreshes automatically, and admins can add verified journal records.')}
                 </p>
               )}
             </div>
-            <Pagination {...pagedJournals} label="Journals pagination" />
+            <Pagination t={t} {...pagedJournals} label={t("Journals pagination")} />
           </section>
         )}
 
@@ -1901,38 +1903,38 @@ function App() {
           <section className="section" id="community">
             <div className="section-head">
               <div>
-                <p className="eyebrow">SCIENCE COMMUNITY &amp; MODERATION</p>
-                <h2>Educational Posts &amp; Discussions</h2>
-                <p className="muted">Posts appear here after automatic word and text-overlap checks.</p>
+                <p className="eyebrow">{t("SCIENCE COMMUNITY & MODERATION")}</p>
+                <h2>{t("Educational Posts & Discussions")}</h2>
+                <p className="muted">{t("Posts appear here after automatic word and text-overlap checks.")}</p>
               </div>
             </div>
 
             {currentUser ? (<form className="form-card" id="community-post-form" onSubmit={createCommunityPost}>
-              <h3>Start a Science Discussion or Share an Educational Post</h3>
+              <h3>{t("Start a Science Discussion or Share an Educational Post")}</h3>
               <div className="form-grid">
                 <label>
-                  Title
-                  <input required minLength={4} value={newPost.title} onChange={(e) => setNewPost({ ...newPost, title: e.target.value })} placeholder="Topic title..." />
+                  {t("Title")}
+                  <input required minLength={4} value={newPost.title} onChange={(e) => setNewPost({ ...newPost, title: e.target.value })} placeholder={t("Topic title...")} />
                 </label>
                 <label>
-                  Topic
+                  {t("Topic")}
                   <select value={newPost.topic} onChange={(e) => setNewPost({ ...newPost, topic: e.target.value })}>
-                    <option value="General Science">General Science</option>
-                    <option value="Education">Education</option>
-                    <option value="Environment">Environment</option>
-                    <option value="Astronomy">Astronomy</option>
-                    <option value="Research">Research</option>
+                    <option value="General Science">{t("General Science")}</option>
+                    <option value="Education">{t("Education")}</option>
+                    <option value="Environment">{t("Environment")}</option>
+                    <option value="Astronomy">{t("Astronomy")}</option>
+                    <option value="Research">{t("Research")}</option>
                   </select>
                 </label>
                 <label className="wide">
-                  Post Content (Science, Research, Education)
-                  <textarea required minLength={10} value={newPost.body} onChange={(e) => setNewPost({ ...newPost, body: e.target.value })} placeholder="Share an experiment observation, question, or educational resource..." />
+                  {t("Post Content (Science, Research, Education)")}
+                  <textarea required minLength={10} value={newPost.body} onChange={(e) => setNewPost({ ...newPost, body: e.target.value })} placeholder={t("Share an experiment observation, question, or educational resource...")} />
                 </label>
               </div>
               {postFeedback && <p role={postFeedback.ok ? 'status' : 'alert'} className={postFeedback.ok ? 'ok-msg' : 'alert-msg'}>{postFeedback.text}</p>}
-              <button type="submit" className="btn primary" style={{ marginTop: 12 }}>Submit Post</button>
+              <button type="submit" className="btn primary" style={{ marginTop: 12 }}>{t("Submit Post")}</button>
             </form>) : (
-              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>Sign in to create a post</button></div>
+              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>{t("Sign in to create a post")}</button></div>
             )}
 
             <div className="filter-bar">
@@ -1943,14 +1945,14 @@ function App() {
                   className={postTopic === tp ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setPostTopic(tp)}
                 >
-                  {tp}
+                  {t(tp)}
                 </button>
               ))}
             </div>
 
             <div className="grid-2">
               {initialLoading ? (
-                <LoadingNotice label="Loading community posts…" />
+                <LoadingNotice label={t("Loading community posts…")} />
               ) : pagedPosts.pageItems.map((post) => {
                 const draft = commentDrafts[post._id] || { authorName: '', body: '' };
                 const comments = Array.isArray(post.comments) ? post.comments : [];
@@ -1958,13 +1960,13 @@ function App() {
                 return (
                   <article className="card" id={`post-${post._id}`} key={post._id}>
                     <div className="row-actions">
-                      <span className="tag">{post.topic}</span>
+                      <span className="tag">{t(post.topic)}</span>
                       <span className="tag">{post.authorRole}</span>
-                      {post.authorVerified ? <span className="tag"><CheckCircle2 size={12} /> Verified</span> : null}
+                      {post.authorVerified ? <span className="tag"><CheckCircle2 size={12} /> {t("Verified")}</span> : null}
                     </div>
                     <h3>{post.title}</h3>
                     <p>{post.body}</p>
-                    <p className="muted">By {post.authorName} · {formatDate(post.createdAt)}</p>
+                    <p className="muted">{t("By")} {post.authorName} · {formatDate(post.createdAt)}</p>
                     <div className="row-actions">
                       <button
                         type="button"
@@ -1973,13 +1975,13 @@ function App() {
                         disabled={Boolean(likePending[post._id])}
                         onClick={() => likePost(post._id)}
                       >
-                        <Heart size={13} fill={post.likedByMe ? 'currentColor' : 'none'} /> {post.likedByMe ? 'Liked' : 'Like'} ({post.likesCount || 0})
+                        <Heart size={13} fill={post.likedByMe ? 'currentColor' : 'none'} /> {post.likedByMe ? t('Liked') : t('Like')} ({post.likesCount || 0})
                       </button>
                       <button type="button" className="chip-btn" onClick={() => sharePost(post)}>
-                        <Share2 size={13} /> Share ({post.sharesCount || 0})
+                        <Share2 size={13} /> {t("Share (")}{post.sharesCount || 0})
                       </button>
                       <button type="button" className="chip-btn" onClick={() => reportPost(post._id)}>
-                        <Flag size={13} /> Report
+                        <Flag size={13} /> {t("Report")}
                       </button>
                       <button
                         type="button"
@@ -1989,14 +1991,14 @@ function App() {
                         aria-controls={commentsOpen ? 'comments-modal' : undefined}
                         onClick={() => toggleComments(post._id)}
                       >
-                        <MessageSquare size={13} /> Comments ({comments.length})
+                        <MessageSquare size={13} /> {t("Comments (")}{comments.length})
                       </button>
                     </div>
                     {shareFeedback[post._id] && <p className="share-feedback" role="status">{shareFeedback[post._id]}</p>}
                     {currentUser ? (<form onSubmit={(e) => addPostComment(e, post._id)} className="row-actions" style={{ marginTop: 8 }}>
                       <input
                         type="text"
-                        placeholder="Add a comment..."
+                        placeholder={t("Add a comment...")}
                         aria-label={`Add a comment to ${post.title}`}
                         value={draft.body}
                         onChange={(e) =>
@@ -2007,15 +2009,15 @@ function App() {
                         }
                         style={{ flex: 1, minWidth: 160 }}
                       />
-                      <button type="submit" className="chip-btn"><MessageSquare size={13} /> Comment</button>
+                      <button type="submit" className="chip-btn"><MessageSquare size={13} /> {t("Comment")}</button>
                     </form>) : (
-              <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openMemberLogin}>Sign in to comment</button>
+              <button type="button" className="btn primary" style={{ marginTop: 8 }} onClick={openMemberLogin}>{t("Sign in to comment")}</button>
             )}
                   </article>
                 );
               })}
             </div>
-            <Pagination {...pagedPosts} label="Community posts pagination" />
+            <Pagination t={t} {...pagedPosts} label={t("Community posts pagination")} />
 
             {commentsModalPost && (
               <div
@@ -2033,18 +2035,18 @@ function App() {
                 >
                   <div className="comments-modal-head">
                     <div>
-                      <p className="eyebrow">COMMUNITY DISCUSSION</p>
-                      <h3 id="comments-modal-title">Comments ({(commentsModalPost.comments || []).length})</h3>
+                      <p className="eyebrow">{t("COMMUNITY DISCUSSION")}</p>
+                      <h3 id="comments-modal-title">{t("Comments (")}{(commentsModalPost.comments || []).length})</h3>
                       <p className="comments-modal-post-title">{commentsModalPost.title}</p>
-                      <div className="comments-sort" role="group" aria-label="Sort comments">
-                        <span className="comments-sort-label">Sort:</span>
+                      <div className="comments-sort" role="group" aria-label={t("Sort comments")}>
+                        <span className="comments-sort-label">{t("Sort:")}</span>
                         <button
                           type="button"
                           className={`comments-sort-btn${commentsSort === 'newest' ? ' active' : ''}`}
                           aria-pressed={commentsSort === 'newest'}
                           onClick={() => setCommentsSort('newest')}
                         >
-                          Newest
+                          {t("Newest")}
                         </button>
                         <button
                           type="button"
@@ -2052,7 +2054,7 @@ function App() {
                           aria-pressed={commentsSort === 'oldest'}
                           onClick={() => setCommentsSort('oldest')}
                         >
-                          Oldest
+                          {t("Oldest")}
                         </button>
                       </div>
                     </div>
@@ -2060,7 +2062,7 @@ function App() {
                       type="button"
                       id="comments-modal-close"
                       className="comments-modal-close"
-                      aria-label="Close comments"
+                      aria-label={t("Close comments")}
                       onClick={() => setCommentsModalPostId(null)}
                     >
                       <X size={18} />
@@ -2068,7 +2070,7 @@ function App() {
                   </div>
                   <div className="comments-modal-body" tabIndex={0}>
                     {commentsModalList.length === 0 ? (
-                      <p className="muted comments-empty">No comments yet. Be the first to comment.</p>
+                      <p className="muted comments-empty">{t("No comments yet. Be the first to comment.")}</p>
                     ) : commentsModalList.map((c, index) => (
                       <div className="post-comment" key={c.id || c._id || `${c.authorName || 'member'}-${index}`}>
                         <div className="post-comment-meta">
@@ -2092,10 +2094,10 @@ function App() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">
-                  {activeView === 'live' ? 'TNSF LIVE WEBINARS & SESSIONS' : 'EDUCATION THROUGH ENTERTAINMENT'}
+                  {activeView === 'live' ? t('TNSF LIVE WEBINARS & SESSIONS') : t('EDUCATION THROUGH ENTERTAINMENT')}
                 </p>
                 <h2>
-                  {activeView === 'live' ? 'TNSF Live Sessions & Registration' : 'Learn & Interactive Science Quiz'}
+                  {activeView === 'live' ? t('TNSF Live Sessions & Registration') : t('Learn & Interactive Science Quiz')}
                 </h2>
               </div>
             </div>
@@ -2103,51 +2105,51 @@ function App() {
             <div>
               {activeView === 'live' && (
               <div className="card">
-                <span className="tag"><Tv size={12} /> TNSF LIVE SCHEDULE</span>
-                <h3>Sessions &amp; Registration</h3>
+                <span className="tag"><Tv size={12} /> {t("TNSF LIVE SCHEDULE")}</span>
+                <h3>{t("Sessions & Registration")}</h3>
                 {initialLoading ? (
-                  <LoadingNotice label="Loading live sessions…" />
+                  <LoadingNotice label={t("Loading live sessions…")} />
                 ) : pagedLiveSessions.pageItems.map((s) => (
                   <div key={s._id} style={{ padding: '8px 0', borderBottom: '1px solid #eef2f6' }}>
                     <strong>{s.title}</strong> <span className="tag">{s.sessionType}</span>
-                    <p className="muted">Speaker: {s.speaker} · {formatDate(s.scheduledAt)} · {s.attendeeCount || 0} registered</p>
+                    <p className="muted">{t("Speaker:")} {s.speaker} · {formatDate(s.scheduledAt)} · {s.attendeeCount || 0} {t("registered")}</p>
                     <div className="row-actions">
-                      {s.streamUrl ? <a href={s.streamUrl} target="_blank" rel="noopener noreferrer">Stream Link</a> : null}
-                      {s.recordingUrl ? <a href={s.recordingUrl} target="_blank" rel="noopener noreferrer">Recording</a> : null}
+                      {s.streamUrl ? <a href={s.streamUrl} target="_blank" rel="noopener noreferrer">{t("Stream Link")}</a> : null}
+                      {s.recordingUrl ? <a href={s.recordingUrl} target="_blank" rel="noopener noreferrer">{t("Recording")}</a> : null}
                     </div>
                   </div>
                 ))}
-                <Pagination {...pagedLiveSessions} label="Live sessions pagination" />
+                <Pagination t={t} {...pagedLiveSessions} label={t("Live sessions pagination")} />
                 {currentUser ? (<form onSubmit={registerLiveSession} className="form-grid" style={{ marginTop: 12 }}>
                   <label>
-                    Select Session
+                    {t("Select Session")}
                     <select required value={regForm.sessionId} onChange={(e) => setRegForm({ ...regForm, sessionId: e.target.value })}>
-                      <option value="">Choose a session…</option>
+                      <option value="">{t("Choose a session…")}</option>
                       {liveSessions.map((s) => <option key={s._id} value={s._id}>{s.title}</option>)}
                     </select>
                   </label>
                   <div className="wide">
                     {regMessage && <p className="ok-msg">{regMessage}</p>}
-                    <button type="submit" className="btn primary">Register for Session</button>
+                    <button type="submit" className="btn primary">{t("Register for Session")}</button>
                   </div>
                 </form>) : (
-              <button type="button" className="btn primary" style={{ marginTop: 12 }} onClick={openMemberLogin}>Sign in to register for a session</button>
+              <button type="button" className="btn primary" style={{ marginTop: 12 }} onClick={openMemberLogin}>{t("Sign in to register for a session")}</button>
             )}
               </div>
               )}
 
               {activeView === 'learn' && (
               <div className="card">
-                <span className="tag"><Sparkles size={12} /> EDUCATION THROUGH ENTERTAINMENT</span>
-                <h3>Interactive Science Concept Quiz</h3>
+                <span className="tag"><Sparkles size={12} /> {t("EDUCATION THROUGH ENTERTAINMENT")}</span>
+                <h3>{t("Interactive Science Concept Quiz")}</h3>
                 {SCIENCE_QUIZ_QUESTIONS.map((q) => {
                   const chosen = quizAnswers[q.id];
                   const answered = typeof chosen === 'number';
                   const correct = chosen === q.answerIndex;
                   return (
                     <div key={q.id} style={{ padding: '10px 0', borderBottom: '1px solid #eef2f6' }}>
-                      <span className="tag">{q.topic}</span>
-                      <p><strong>{q.question}</strong></p>
+                      <span className="tag">{t(q.topic)}</span>
+                      <p><strong>{t(q.question)}</strong></p>
                       <div className="row-actions">
                         {q.options.map((opt, idx) => (
                           <button
@@ -2156,13 +2158,13 @@ function App() {
                             className={chosen === idx ? 'filter-chip active' : 'filter-chip'}
                             onClick={() => setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }))}
                           >
-                            {opt}
+                            {t(opt)}
                           </button>
                         ))}
                       </div>
                       {answered && (
                         <p className={correct ? 'ok-msg' : 'alert-msg'}>
-                          {correct ? 'Correct! ' : 'Not quite. '}{q.explanation}
+                          {correct ? t('Correct! ') : t('Not quite. ')}{t(q.explanation)}
                         </p>
                       )}
                     </div>
@@ -2180,53 +2182,53 @@ function App() {
             <div className="section-head">
               <div>
                 <p className="eyebrow">
-                  {activeView === 'videos' ? 'SHORT EDUCATIONAL VIDEOS' : 'EDUCATIONAL VIDEO CONTESTS'}
+                  {activeView === 'videos' ? t('SHORT EDUCATIONAL VIDEOS') : t('EDUCATIONAL VIDEO CONTESTS')}
                 </p>
                 <h2>
-                  {activeView === 'videos' ? 'Short Educational Video Feed & YouTube Submissions' : 'Educational Video Contests & Leaderboard'}
+                  {activeView === 'videos' ? t('Short Educational Video Feed & YouTube Submissions') : t('Educational Video Contests & Leaderboard')}
                 </h2>
-                <p className="muted">Videos publish when their title and description pass the text checks. Only YouTube links are accepted; audio and footage are outside the scope of these checks.</p>
+                <p className="muted">{t("Videos publish when their title and description pass the text checks. Only YouTube links are accepted; audio and footage are outside the scope of these checks.")}</p>
               </div>
             </div>
 
             {activeView === 'videos' && (<>
             {currentUser ? (<form className="form-card" id="video-submit-form" onSubmit={submitShortVideo}>
-              <h3>Submit an Educational Short Video (YouTube Link)</h3>
+              <h3>{t("Submit an Educational Short Video (YouTube Link)")}</h3>
               <div className="form-grid">
                 <label>
-                  Video Title
+                  {t("Video Title")}
                   <input required minLength={3} value={videoUpload.title} onChange={(e) => setVideoUpload({ ...videoUpload, title: e.target.value })} />
                 </label>
                 <label>
-                  Category
+                  {t("Category")}
                   <select value={videoUpload.category} onChange={(e) => setVideoUpload({ ...videoUpload, category: e.target.value })}>
-                    <option value="Physics">Physics</option>
-                    <option value="Chemistry">Chemistry</option>
-                    <option value="Biology">Biology</option>
-                    <option value="Space & Astronomy">Space &amp; Astronomy</option>
-                    <option value="Experiments">Experiments</option>
+                    <option value="Physics">{t("Physics")}</option>
+                    <option value="Chemistry">{t("Chemistry")}</option>
+                    <option value="Biology">{t("Biology")}</option>
+                    <option value="Space & Astronomy">{t("Space & Astronomy")}</option>
+                    <option value="Experiments">{t("Experiments")}</option>
                   </select>
                 </label>
                 <label>
-                  Contest (Optional)
+                  {t("Contest (Optional)")}
                   <select value={videoUpload.contestId} onChange={(e) => setVideoUpload({ ...videoUpload, contestId: e.target.value })}>
-                    <option value="">General Short Video</option>
+                    <option value="">{t("General Short Video")}</option>
                     {contests.map((c) => <option key={c._id} value={c._id}>{c.title}</option>)}
                   </select>
                 </label>
                 <label>
-                  YouTube Video Link
-                  <input required type="url" placeholder="https://www.youtube.com/watch?v=..." value={videoUpload.videoUrl} onChange={(e) => setVideoUpload({ ...videoUpload, videoUrl: e.target.value })} />
+                  {t("YouTube Video Link")}
+                  <input required type="url" placeholder={t("https://www.youtube.com/watch?v=...")} value={videoUpload.videoUrl} onChange={(e) => setVideoUpload({ ...videoUpload, videoUrl: e.target.value })} />
                 </label>
                 <label className="wide">
-                  Description
-                  <textarea value={videoUpload.description} onChange={(e) => setVideoUpload({ ...videoUpload, description: e.target.value })} placeholder="Explain what learners will observe..." />
+                  {t("Description")}
+                  <textarea value={videoUpload.description} onChange={(e) => setVideoUpload({ ...videoUpload, description: e.target.value })} placeholder={t("Explain what learners will observe...")} />
                 </label>
               </div>
               {videoFeedback && <p role={videoFeedback.ok ? 'status' : 'alert'} className={videoFeedback.ok ? 'ok-msg' : 'alert-msg'}>{videoFeedback.text}</p>}
-              <button type="submit" className="btn primary" style={{ marginTop: 12 }}><Upload size={15} /> Submit Video</button>
+              <button type="submit" className="btn primary" style={{ marginTop: 12 }}><Upload size={15} /> {t("Submit Video")}</button>
             </form>) : (
-              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>Sign in to submit a video</button></div>
+              <div className="signin-prompt"><button type="button" className="btn primary" onClick={openMemberLogin}>{t("Sign in to submit a video")}</button></div>
             )}
 
             <div className="filter-bar">
@@ -2237,23 +2239,23 @@ function App() {
                   className={videoCategory === c ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setVideoCategory(c)}
                 >
-                  {c}
+                  {t(c)}
                 </button>
               ))}
             </div>
 
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading short videos…" />
+                <LoadingNotice label={t("Loading short videos…")} />
               ) : pagedVideos.pageItems.map((v) => (
                 <article className="card" key={v._id}>
-                  <span className="tag"><Video size={12} /> {v.category} · {v.creatorRole}</span>
+                  <span className="tag"><Video size={12} /> {t(v.category)} · {v.creatorRole}</span>
                   <h3>{v.title}</h3>
                   <p>{v.description}</p>
-                  <p className="muted">By {v.creatorName} · {formatDate(v.createdAt)}</p>
+                  <p className="muted">{t("By")} {v.creatorName} · {formatDate(v.createdAt)}</p>
                   <div className="row-actions">
                     <a href={v.videoUrl.startsWith('/uploads/') ? `${API.replace(/\/api$/, '')}${v.videoUrl}` : v.videoUrl} target="_blank" rel="noopener noreferrer" className="chip-btn">
-                      Watch / Link <ExternalLink size={12} />
+                      {t("Watch / Link")} <ExternalLink size={12} />
                     </a>
                     <button
                       type="button"
@@ -2292,26 +2294,26 @@ function App() {
                         }
                       }}
                     >
-                      <Flag size={12} /> Report
+                      <Flag size={12} /> {t("Report")}
                     </button>
                   </div>
                 </article>
               ))}
             </div>
-            <Pagination {...pagedVideos} label="Short videos pagination" />
+            <Pagination t={t} {...pagedVideos} label={t("Short videos pagination")} />
             </>)}
 
             {/* CONTESTS & LEADERBOARD */}
             {activeView === 'contests' && (
             <>
-            <RankingBoard
+            <RankingBoard t={t}
               id="video-ranking"
               title="Most Liked & Shared Short Videos"
               legend="Ranked by total likes + shares"
               rows={videoTopRanking}
               meta={(v) => `${v.creatorName} · ${v.category}`}
             />
-            <RankingBoard
+            <RankingBoard t={t}
               id="community-ranking"
               title="Most Liked & Shared Community Posts"
               legend="Ranked by total likes + shares"
@@ -2319,8 +2321,8 @@ function App() {
               meta={(p) => `${p.authorName} · ${p.topic}`}
             />
             <p className="muted" style={{ marginBottom: 12 }}>
-              To enter a contest, submit a YouTube short video from the Short Videos page and select the contest there.{' '}
-              <button type="button" className="chip-btn" onClick={() => navigateView('videos')}>Go to Short Videos <ArrowUpRight size={12} /></button>
+              {t('To enter a contest, submit a YouTube short video from the Short Videos page and select the contest there.')}{' '}
+              <button type="button" className="chip-btn" onClick={() => navigateView('videos')}>{t('Go to Short Videos')} <ArrowUpRight size={12} /></button>
             </p>
             </>
             )}
@@ -2333,9 +2335,9 @@ function App() {
           <section className="section" id="programs-page">
             <div className="section-head">
               <div>
-                <p className="eyebrow">TNSF PROGRAMS &amp; ACTIVITIES</p>
-                <h2>Science Programs</h2>
-                <p className="muted">Workshops, talent tests, science camps, teacher training and other programs. Download brochures and register through official links.</p>
+                <p className="eyebrow">{t("TNSF PROGRAMS & ACTIVITIES")}</p>
+                <h2>{t("Science Programs")}</h2>
+                <p className="muted">{t("Workshops, talent tests, science camps, teacher training and other programs. Download brochures and register through official links.")}</p>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -2343,8 +2345,8 @@ function App() {
                   type="search"
                   value={programQuery}
                   onChange={(e) => setProgramQuery(e.target.value)}
-                  placeholder="Search programs..."
-                  aria-label="Search programs"
+                  placeholder={t("Search programs...")}
+                  aria-label={t("Search programs")}
                 />
               </div>
             </div>
@@ -2356,35 +2358,35 @@ function App() {
                   className={programCategory === cat ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setProgramCategory(cat)}
                 >
-                  {cat}
+                  {t(cat)}
                 </button>
               ))}
             </div>
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading programs…" />
+                <LoadingNotice label={t("Loading programs…")} />
               ) : pagedPrograms.pageItems.map((p) => (
                 <article className="card program-card" key={p._id}>
                   {p.coverImageUrl && (
                     <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
                   )}
-                  <span className="tag">{p.category || 'Science Program'}</span>
-                  <h3>{p.title}</h3>
-                  <p className="meta-line"><MapPin size={13} /> {p.location || 'Coimbatore'}</p>
+                  <span className="tag">{t(p.category || 'Science Program')}</span>
+                  <h3>{t(p.title)}</h3>
+                  <p className="meta-line"><MapPin size={13} /> {t(p.location || 'Coimbatore')}</p>
                   <p className="meta-line"><Calendar size={13} /> {formatDateRange(p.startDate, p.endDate)}</p>
                   {p.summary && <p>{p.summary}</p>}
                   {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
                   <div className="card-foot">
-                    <span>{p.attachmentUrl ? 'Brochure available' : 'Program details'}</span>
+                    <span>{p.attachmentUrl ? t('Brochure available') : t('Program details')}</span>
                     <div className="row-actions">
                       {p.attachmentUrl && (
                         <a className="chip-btn" href={assetUrl(p.attachmentUrl)} target="_blank" rel="noopener noreferrer">
-                          <Download size={13} /> Brochure
+                          <Download size={13} /> {t("Brochure")}
                         </a>
                       )}
                       {p.externalUrl && (
                         <a className="chip-btn" href={p.externalUrl} target="_blank" rel="noopener noreferrer">
-                          Register / Details <ExternalLink size={12} />
+                          {t("Register / Details")} <ExternalLink size={12} />
                         </a>
                       )}
                     </div>
@@ -2392,43 +2394,43 @@ function App() {
                 </article>
               ))}
             </div>
-            <Pagination {...pagedPrograms} label="Programs pagination" />
+            <Pagination t={t} {...pagedPrograms} label={t("Programs pagination")} />
             {!initialLoading && !filteredPrograms.length && (
-              <p className="muted">No programs match your search yet. Programs added by administrators will appear here.</p>
+              <p className="muted">{t("No programs match your search yet. Programs added by administrators will appear here.")}</p>
             )}
           </section>
           <section id="magazines" className="section section-alt">
             <div className="section-head">
               <div>
-                <p className="eyebrow">MAGAZINES, SUBSCRIPTIONS &amp; ACTIVITIES</p>
-                <h2>Periodicals &amp; Statewide Programs</h2>
+                <p className="eyebrow">{t("MAGAZINES, SUBSCRIPTIONS & ACTIVITIES")}</p>
+                <h2>{t("Periodicals & Statewide Programs")}</h2>
               </div>
               <a className="btn ghost" href="/shop#magazines">
-                Magazines &amp; subscriptions <ArrowUpRight size={15} />
+                {t("Magazines & subscriptions")} <ArrowUpRight size={15} />
               </a>
             </div>
             <div className="grid-3">
               {MAGAZINES.map((mag) => (
                 <div className="card" key={mag.id}>
-                  <span className="tag">{mag.language} · {mag.audience}</span>
+                  <span className="tag">{t(mag.language)} · {t(mag.audience)}</span>
                   <h3>{mag.name}</h3>
                   <p>{mag.note}</p>
                   <div className="card-foot">
-                    <span>Periodical</span>
-                    <a href={mag.url}>View on TNSF <ExternalLink size={13} /></a>
+                    <span>{t("Periodical")}</span>
+                    <a href={mag.url}>{t("View on TNSF")} <ExternalLink size={13} /></a>
                   </div>
                 </div>
               ))}
             </div>
             <div className="grid-2" style={{ marginTop: 18 }}>
               {ACTIVITIES.map((act) => (
-                <div className="card" key={act.title}>
-                  <span className="tag">ACTIVITY &amp; BOOKS</span>
-                  <h3>{act.title}</h3>
-                  <p>{act.description}</p>
+                <div className="card" key={t(act.title)}>
+                  <span className="tag">{t("ACTIVITY & BOOKS")}</span>
+                  <h3>{t(act.title)}</h3>
+                  <p>{t(act.description)}</p>
                   <div className="card-foot">
-                    <span>TNSF Program</span>
-                    <a href={act.url} target="_blank" rel="noopener noreferrer">View Details <ExternalLink size={13} /></a>
+                    <span>{t("TNSF Program")}</span>
+                    <a href={act.url} target="_blank" rel="noopener noreferrer">{t("View Details")} <ExternalLink size={13} /></a>
                   </div>
                 </div>
               ))}
@@ -2442,9 +2444,9 @@ function App() {
           <section className="section" id="projects-page">
             <div className="section-head">
               <div>
-                <p className="eyebrow">STUDENT SCIENCE SHOWCASE</p>
-                <h2>Student Projects</h2>
-                <p className="muted">Science projects, working models and research ideas created by students across Coimbatore and Tamil Nadu.</p>
+                <p className="eyebrow">{t("STUDENT SCIENCE SHOWCASE")}</p>
+                <h2>{t("Student Projects")}</h2>
+                <p className="muted">{t("Science projects, working models and research ideas created by students across Coimbatore and Tamil Nadu.")}</p>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -2452,8 +2454,8 @@ function App() {
                   type="search"
                   value={projectQuery}
                   onChange={(e) => setProjectQuery(e.target.value)}
-                  placeholder="Search student projects..."
-                  aria-label="Search student projects"
+                  placeholder={t("Search student projects...")}
+                  aria-label={t("Search student projects")}
                 />
               </div>
             </div>
@@ -2465,40 +2467,40 @@ function App() {
                   className={projectCategory === cat ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setProjectCategory(cat)}
                 >
-                  {cat}
+                  {t(cat)}
                 </button>
               ))}
             </div>
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading student projects…" />
+                <LoadingNotice label={t("Loading student projects…")} />
               ) : pagedProjects.pageItems.map((p) => (
                 <article className="card project-card" key={p._id}>
                   {p.coverImageUrl && (
                     <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
                   )}
-                  <span className="tag">{p.category || 'Science'}{p.projectYear ? ` · ${p.projectYear}` : ''}</span>
-                  <h3>{p.title}</h3>
-                  {p.students && <p><strong>Student(s):</strong> {p.students}</p>}
+                  <span className="tag">{t(p.category || 'Science')}{p.projectYear ? ` · ${p.projectYear}` : ''}</span>
+                  <h3>{t(p.title)}</h3>
+                  {p.students && <p><strong>{t("Student(s):")}</strong> {p.students}</p>}
                   {(p.school || p.district) && (
                     <p className="meta-line"><Building2 size={13} /> {[p.school, p.district].filter(Boolean).join(', ')}</p>
                   )}
-                  {p.classLevel && <p><strong>Class / Grade:</strong> {p.classLevel}</p>}
-                  {p.mentor && <p><strong>Mentor:</strong> {p.mentor}</p>}
+                  {p.classLevel && <p><strong>{t("Class / Grade:")}</strong> {p.classLevel}</p>}
+                  {p.mentor && <p><strong>{t("Mentor:")}</strong> {p.mentor}</p>}
                   {p.summary && <p>{p.summary}</p>}
                   {p.description && <p style={{ whiteSpace: 'pre-wrap' }}>{p.description}</p>}
                   {(p.attachmentUrl || p.externalUrl) && (
                     <div className="card-foot">
-                      <span>Project resources</span>
+                      <span>{t("Project resources")}</span>
                       <div className="row-actions">
                         {p.attachmentUrl && (
                           <a className="chip-btn" href={assetUrl(p.attachmentUrl)} target="_blank" rel="noopener noreferrer">
-                            <FileText size={13} /> Project File
+                            <FileText size={13} /> {t("Project File")}
                           </a>
                         )}
                         {p.externalUrl && (
                           <a className="chip-btn" href={p.externalUrl} target="_blank" rel="noopener noreferrer">
-                            View Project <ExternalLink size={12} />
+                            {t("View Project")} <ExternalLink size={12} />
                           </a>
                         )}
                       </div>
@@ -2507,9 +2509,9 @@ function App() {
                 </article>
               ))}
             </div>
-            <Pagination {...pagedProjects} label="Student projects pagination" />
+            <Pagination t={t} {...pagedProjects} label={t("Student projects pagination")} />
             {!initialLoading && !filteredProjects.length && (
-              <p className="muted">No student projects match your search yet. Projects added by administrators will appear here.</p>
+              <p className="muted">{t("No student projects match your search yet. Projects added by administrators will appear here.")}</p>
             )}
           </section>
         )}
@@ -2519,9 +2521,9 @@ function App() {
           <section className="section" id="press-page">
             <div className="section-head">
               <div>
-                <p className="eyebrow">TNSF IN THE NEWS</p>
-                <h2>Press Releases</h2>
-                <p className="muted">Official TNSF announcements and news coverage from live verified sources, plus admin-published press releases.</p>
+                <p className="eyebrow">{t("TNSF IN THE NEWS")}</p>
+                <h2>{t("Press Releases")}</h2>
+                <p className="muted">{t("Official TNSF announcements and news coverage from live verified sources, plus admin-published press releases.")}</p>
               </div>
               <div className="search-box">
                 <Search size={16} />
@@ -2529,8 +2531,8 @@ function App() {
                   type="search"
                   value={pressQuery}
                   onChange={(e) => setPressQuery(e.target.value)}
-                  placeholder="Search press releases, news, sources..."
-                  aria-label="Search press releases"
+                  placeholder={t("Search press releases, news, sources...")}
+                  aria-label={t("Search press releases")}
                 />
               </div>
             </div>
@@ -2540,7 +2542,7 @@ function App() {
                 <div className="row-actions" style={{ justifyContent: 'space-between' }}>
                   <span className="tag"><Megaphone size={12} /> {selectedPress.category || 'Press Release'}</span>
                   <button type="button" className="chip-btn" onClick={() => setSelectedPressSlug(null)}>
-                    <ChevronLeft size={13} /> Back to all releases
+                    <ChevronLeft size={13} /> {t("Back to all releases")}
                   </button>
                 </div>
                 <h2>{selectedPress.title}</h2>
@@ -2553,10 +2555,10 @@ function App() {
                 {selectedPress.summary && <p className="lead">{selectedPress.summary}</p>}
                 <div className="press-body" style={{ whiteSpace: 'pre-wrap' }}>{selectedPress.body}</div>
                 <div className="card-foot">
-                  <span>Official TNSF Coimbatore press release</span>
+                  <span>{t("Official TNSF Coimbatore press release")}</span>
                   {selectedPress.attachmentUrl && (
                     <a className="chip-btn" href={assetUrl(selectedPress.attachmentUrl)} target="_blank" rel="noopener noreferrer">
-                      <Download size={13} /> Download PDF
+                      <Download size={13} /> {t("Download PDF")}
                     </a>
                   )}
                 </div>
@@ -2571,36 +2573,36 @@ function App() {
                   className={pressCategory === cat ? 'filter-chip active' : 'filter-chip'}
                   onClick={() => setPressCategory(cat)}
                 >
-                  {cat}
+                  {t(cat)}
                 </button>
               ))}
             </div>
             <div className="grid-3">
               {initialLoading ? (
-                <LoadingNotice label="Loading press releases…" />
+                <LoadingNotice label={t("Loading press releases…")} />
               ) : pagedPress.pageItems.map((p) => (
                 <article className="card press-card" key={p._id}>
                   {p.coverImageUrl && (
                     <img className="card-cover" src={assetUrl(p.coverImageUrl)} alt={p.title} loading="lazy" />
                   )}
-                  <span className="tag">{p.category || 'Science Forum Activity'}{p.isFeedItem ? ' · Live Feed' : ''}</span>
-                  <h3>{p.title}</h3>
+                  <span className="tag">{t(p.category || 'Science Forum Activity')}{p.isFeedItem ? ' · Live Feed' : ''}</span>
+                  <h3>{t(p.title)}</h3>
                   <p className="meta-line">
                     <Calendar size={13} /> {formatDate(p.publishedAt)} · {p.isFeedItem
                       ? <><Newspaper size={12} /> {p.sourceName || 'Live feed'}</>
-                      : <><MapPin size={12} /> {p.location || 'Coimbatore'}</>}
+                      : <><MapPin size={12} /> {t(p.location || 'Coimbatore')}</>}
                   </p>
                   {p.summary && <p>{excerpt(p.summary, 200)}</p>}
                   <div className="card-foot">
-                    <span>{p.isFeedItem ? `Live feed · ${p.sourceName || 'External source'}` : 'Press release'}</span>
+                    <span>{p.isFeedItem ? `Live feed · ${p.sourceName || 'External source'}` : t('Press release')}</span>
                     <div className="row-actions">
                       {p.isFeedItem ? (
                         <a className="chip-btn" href={p.sourceUrl} target="_blank" rel="noopener noreferrer">
-                          Read Original <ExternalLink size={12} />
+                          {t("Read Original")} <ExternalLink size={12} />
                         </a>
                       ) : (
                         <button type="button" className="chip-btn" onClick={() => { setSelectedPressSlug(p.slug); window.scrollTo(0, 0); }}>
-                          Read Full Release <ArrowUpRight size={12} />
+                          {t("Read Full Release")} <ArrowUpRight size={12} />
                         </button>
                       )}
                       {p.attachmentUrl && (
@@ -2613,17 +2615,17 @@ function App() {
                 </article>
               ))}
             </div>
-            <Pagination {...pagedPress} label="Press releases pagination" />
+            <Pagination t={t} {...pagedPress} label={t("Press releases pagination")} />
             {!initialLoading && !filteredPress.length && (
               <p className="muted">
                 {pressReleases.length
-                  ? 'No press releases match this filter.'
-                  : 'No press releases published yet. Check back soon for TNSF activity updates.'}
+                  ? t('No press releases match this filter.')
+                  : t('No press releases published yet. Check back soon for TNSF activity updates.')}
               </p>
             )}
             {pressFeed.configured && (
               <p className="muted" style={{ marginTop: 12 }}>
-                Live press announcements and news coverage are fetched from external sources and labelled separately from admin-published releases.
+                {t("Live press announcements and news coverage are fetched from external sources and labelled separately from admin-published releases.")}
                 {pressFeed.lastSuccessAt ? ` Last feed refresh: ${formatDate(pressFeed.lastSuccessAt)}.` : ''}
                 {pressFeed.errorCount ? ' Some external feed sources could not be reached; admin entries are still shown.' : ''}
               </p>
@@ -2668,7 +2670,7 @@ function App() {
         <div className="footer-grid">
           <div>
             <h3>{tamil ? OFFICIAL_TNSF.nameTa : OFFICIAL_TNSF.nameEn}</h3>
-            {!isHome && <p className="tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.taglineTa}</p>}
+            {!showLanguage && <p className="tamil" lang="ta">{OFFICIAL_TNSF.nameTa} · {OFFICIAL_TNSF.taglineTa}</p>}
             <p>{t("State centre:")} {OFFICIAL_TNSF.address}</p>
           </div>
           <div>
@@ -2693,51 +2695,51 @@ function App() {
 
       {/* AUTHENTICATION MODAL (LOGIN / REGISTER / FORGOT / RESET) */}
       {authOpen && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Member Authentication">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("Member Authentication")}>
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ margin: 0, color: 'var(--navy)' }}>
-                {authMode === 'login' && 'Member Sign In'}
-                {authMode === 'register' && 'Create Member Account'}
-                {authMode === 'forgot' && 'Forgot Password'}
-                {authMode === 'reset' && 'Reset Password'}
+                {authMode === 'login' && t('Member Sign In')}
+                {authMode === 'register' && t('Create Member Account')}
+                {authMode === 'forgot' && t('Forgot Password')}
+                {authMode === 'reset' && t('Reset Password')}
               </h2>
-              <button type="button" aria-label="Close sign-in dialog" className="chip-btn" onClick={() => setAuthOpen(false)}><X size={15} /></button>
+              <button type="button" aria-label={t("Close sign-in dialog")} className="chip-btn" onClick={() => setAuthOpen(false)}><X size={15} /></button>
             </div>
 
             <div className="row-actions" style={{ margin: '12px 0' }}>
-              <button type="button" className={authMode === 'login' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('login')}>Sign In</button>
-              <button type="button" className={authMode === 'register' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('register')}>Register</button>
-              <button type="button" className={authMode === 'forgot' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('forgot')}>Forgot Password</button>
-              <button type="button" className={authMode === 'reset' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('reset')}>Reset Token</button>
+              <button type="button" className={authMode === 'login' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('login')}>{t("Sign In")}</button>
+              <button type="button" className={authMode === 'register' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('register')}>{t("Register")}</button>
+              <button type="button" className={authMode === 'forgot' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('forgot')}>{t("Forgot Password")}</button>
+              <button type="button" className={authMode === 'reset' ? 'filter-chip active' : 'filter-chip'} onClick={() => setAuthMode('reset')}>{t("Reset Token")}</button>
             </div>
 
             <form onSubmit={handleAuthSubmit} className="form-grid">
               {authMode === 'register' && (
                 <>
                   <label className="wide">
-                    Full Name
+                    {t("Full Name")}
                     <input required value={authForm.name} onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })} />
                   </label>
                   <label>
-                    Role
+                    {t("Role")}
                     <select value={authForm.role} onChange={(e) => setAuthForm({ ...authForm, role: e.target.value })}>
-                      <option value="student">Student</option>
-                      <option value="teacher">Teacher / Educator</option>
-                      <option value="researcher">Researcher / Scientist</option>
-                      <option value="educationalist">Educationalist</option>
+                      <option value="student">{t("Student")}</option>
+                      <option value="teacher">{t("Teacher / Educator")}</option>
+                      <option value="researcher">{t("Researcher / Scientist")}</option>
+                      <option value="educationalist">{t("Educationalist")}</option>
                     </select>
                   </label>
                   <label>
-                    District
-                    <input value={authForm.district} onChange={(e) => setAuthForm({ ...authForm, district: e.target.value })} placeholder="e.g., Chennai, Madurai" />
+                    {t("District")}
+                    <input value={authForm.district} onChange={(e) => setAuthForm({ ...authForm, district: e.target.value })} placeholder={t("e.g., Chennai, Madurai")} />
                   </label>
                   <label className="wide">
-                    Institution / Affiliation
+                    {t("Institution / Affiliation")}
                     <input value={authForm.institution} onChange={(e) => setAuthForm({ ...authForm, institution: e.target.value })} />
                   </label>
                   <label className="wide">
-                    Qualifications / Research Focus
+                    {t("Qualifications / Research Focus")}
                     <input value={authForm.qualifications} onChange={(e) => setAuthForm({ ...authForm, qualifications: e.target.value })} />
                   </label>
                 </>
@@ -2745,14 +2747,14 @@ function App() {
 
               {(authMode === 'login' || authMode === 'register' || authMode === 'forgot') && (
                 <label className="wide">
-                  Email Address
+                  {t("Email Address")}
                   <input type="email" required value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} />
                 </label>
               )}
 
               {(authMode === 'login' || authMode === 'register') && (
                 <label className="wide">
-                  Password
+                  {t("Password")}
                   <input type="password" required minLength={authMode === 'register' ? 8 : 1} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} />
                 </label>
               )}
@@ -2760,11 +2762,11 @@ function App() {
               {authMode === 'reset' && (
                 <>
                   <label className="wide">
-                    Reset Token
+                    {t("Reset Token")}
                     <input required value={authForm.resetToken} onChange={(e) => setAuthForm({ ...authForm, resetToken: e.target.value })} />
                   </label>
                   <label className="wide">
-                    New Password (min 8 characters)
+                    {t("New Password (min 8 characters)")}
                     <input type="password" required minLength={8} value={authForm.newPassword} onChange={(e) => setAuthForm({ ...authForm, newPassword: e.target.value })} />
                   </label>
                 </>
@@ -2774,13 +2776,13 @@ function App() {
                 {authStatus.error && <p className="alert-msg"><AlertTriangle size={14} /> {authStatus.error}</p>}
                 {authStatus.info && <p className="ok-msg">{authStatus.info}</p>}
                 {authStatus.previewToken && (
-                  <p className="banner-notice">Dev/Staging token preview: <code>{authStatus.previewToken}</code></p>
+                  <p className="banner-notice">{t("Dev/Staging token preview:")} <code>{authStatus.previewToken}</code></p>
                 )}
                 <button type="submit" className="btn primary" style={{ width: '100%' }}>
-                  {authMode === 'login' && 'Sign In'}
-                  {authMode === 'register' && 'Create Account'}
-                  {authMode === 'forgot' && 'Request Password Reset'}
-                  {authMode === 'reset' && 'Update Password'}
+                  {authMode === 'login' && t('Sign In')}
+                  {authMode === 'register' && t('Create Account')}
+                  {authMode === 'forgot' && t('Request Password Reset')}
+                  {authMode === 'reset' && t('Update Password')}
                 </button>
               </div>
             </form>

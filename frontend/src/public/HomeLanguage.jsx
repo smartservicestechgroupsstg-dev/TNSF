@@ -9,12 +9,12 @@ const original = text => text;
 const translate = text => typeof text === 'string' && Object.hasOwn(translations, text)
   ? translations[text] : text;
 
-export function useHomeLanguage(isHome) {
+export function useSiteLanguage(enabled) {
   const [language, setLanguage] = useState(() => {
     try { return localStorage.getItem(preference) === 'ta' ? 'ta' : 'en'; }
     catch { return 'en'; }
   });
-  const tamil = isHome && language === 'ta';
+  const tamil = enabled && language === 'ta';
   useEffect(() => {
     document.documentElement.lang = tamil ? 'ta' : 'en';
   }, [tamil]);
@@ -27,7 +27,7 @@ export function useHomeLanguage(isHome) {
   return { t: tamil ? translate : original, tamil, chooseLanguage };
 }
 
-export function HomeLanguage({ tamil, chooseLanguage }) {
+export function LanguageButton({ tamil, chooseLanguage }) {
   const target = tamil ? 'en' : 'ta';
   return (
     <button

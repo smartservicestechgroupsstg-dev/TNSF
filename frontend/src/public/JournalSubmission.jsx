@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export default function JournalSubmission({ request, apiBase, onPublished }) {
+export default function JournalSubmission({ t, request, apiBase, onPublished }) {
   const [form, setForm] = useState({ title: '', abstract: '', manuscriptUrl: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,18 +34,18 @@ export default function JournalSubmission({ request, apiBase, onPublished }) {
   }
 
   return <form className="form-card" onSubmit={submit}>
-    <h3>Submit a journal article for approval</h3>
-    <p>Submit your own, unpublished writing. Upload the manuscript to Google Drive, share it as <strong>Anyone with the link (Viewer)</strong>, and paste the link below. The server reads the text from Drive, then sends your title, abstract and manuscript to Quetext for a plagiarism report. After the word, archive and Quetext checks pass, an administrator reviews the article before it is published.</p>
+    <h3>{t("Submit a journal article for approval")}</h3>
+    <p>{t("Submit your own, unpublished writing. Upload the manuscript to Google Drive, share it as")} <strong>{t("Anyone with the link (Viewer)")}</strong>{t(", and paste the link below. The server reads the text from Drive, then sends your title, abstract and manuscript to Quetext for a plagiarism report. After the word, archive and Quetext checks pass, an administrator reviews the article before it is published.")}</p>
     <p className="muted">
-      Manuscript format: a Google Doc or a plain <strong>.txt</strong> file in Google Drive. In Drive open <strong>Share → General access → Anyone with the link → Viewer</strong>, copy the link, and paste it here. PDF, Word and other formats are not accepted yet, and direct file upload is not available.
+      {t("Manuscript format: a Google Doc or a plain")} <strong>{t(".txt")}</strong> {t("file in Google Drive. In Drive open")} <strong>{t("Share → General access → Anyone with the link → Viewer")}</strong>{t(", copy the link, and paste it here. PDF, Word and other formats are not accepted yet, and direct file upload is not available.")}
     </p>
     <fieldset disabled={busy} className="form-grid" style={{ border: 0, padding: 0, margin: 0 }}>
-      <label className="wide">Article title<input name="title" required minLength={4} maxLength={300} value={form.title} onChange={change} /></label>
-      <label className="wide">Abstract<textarea name="abstract" required minLength={20} maxLength={10000} value={form.abstract} onChange={change} /></label>
-      <label className="wide">Google Drive manuscript link<input type="url" name="manuscriptUrl" required maxLength={2048} placeholder="https://drive.google.com/file/d/…/view or https://docs.google.com/document/d/…/edit" value={form.manuscriptUrl} onChange={change} /></label>
-      <div><button className="btn primary" type="submit">{busy ? 'Reading manuscript and checking…' : 'Check and submit for approval'}</button></div>
+      <label className="wide">{t("Article title")}<input name="title" required minLength={4} maxLength={300} value={form.title} onChange={change} /></label>
+      <label className="wide">{t("Abstract")}<textarea name="abstract" required minLength={20} maxLength={10000} value={form.abstract} onChange={change} /></label>
+      <label className="wide">{t("Google Drive manuscript link")}<input type="url" name="manuscriptUrl" required maxLength={2048} placeholder={t("https://drive.google.com/file/d/…/view or https://docs.google.com/document/d/…/edit")} value={form.manuscriptUrl} onChange={change} /></label>
+      <div><button className="btn primary" type="submit">{t(busy ? 'Reading manuscript and checking…' : 'Check and submit for approval')}</button></div>
     </fieldset>
-    {error && <p role="alert" className="alert-msg">{error} {sourceUrl && <a href={sourceUrl} target="_blank" rel="noreferrer">View matching source</a>}</p>}
+    {error && <p role="alert" className="alert-msg">{error} {sourceUrl && <a href={sourceUrl} target="_blank" rel="noreferrer">{t("View matching source")}</a>}</p>}
     {submitted && (
       <p role="status" className="ok-msg">
         {submitted.text}{submitted.pending ? ' You can check the Journals page after an administrator approves it.' : ''}

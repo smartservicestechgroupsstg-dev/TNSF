@@ -41,3 +41,7 @@
 #publications .search-box { max-width: 100%; }
 #publications .search-box input { flex: 1 1 auto; min-width: 0; width: 14rem; }
 #publications .search-box button { flex: none; }
+.page[lang="ta"] .section-head .search-box { max-width: 100%; min-width: 0; }
+.page[lang="ta"] .section-head .search-box input { min-width: 0; width: 100%; }
+.page[lang="ta"] .filter-chip { white-space: normal; }
+.page[lang="ta"] .hero h1 { font-size: clamp(24px, 3vw, 38px); line-height: 1.5; }
