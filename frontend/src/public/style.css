@@ -241,9 +241,9 @@ textarea { min-height: 80px; resize: vertical; }
 }
 .comments-modal-backdrop { z-index: 220; }
 .modal-card.comments-modal {
-  width: min(560px, 100%);
-  height: min(72vh, 560px);
-  max-height: calc(100vh - 36px);
+  width: min(720px, 100%);
+  height: min(86vh, 780px);
+  max-height: calc(100vh - 28px);
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -252,10 +252,10 @@ textarea { min-height: 80px; resize: vertical; }
 .comments-modal-head {
   flex: 0 0 auto;
   display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-  padding: 16px 18px 12px; border-bottom: 1px solid var(--border);
+  padding: 20px 24px 14px; border-bottom: 1px solid var(--border);
 }
 .comments-modal-head .eyebrow { margin: 0 0 2px; }
-.comments-modal-head h3 { margin: 0; }
+.comments-modal-head h3 { margin: 0; font-size: 1.3rem; }
 .comments-modal-post-title {
   margin: 4px 0 0; font-size: 13px; color: var(--muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -278,11 +278,19 @@ textarea { min-height: 80px; resize: vertical; }
 .comments-modal-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch; scrollbar-width: thin;
-  padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 8px;
+  padding: 16px 24px 20px; display: flex; flex-direction: column; gap: 10px;
 }
 .comments-modal-body:focus-visible { outline-offset: -3px; }
-.comments-modal-body .post-comment { padding: 10px 12px; flex: 0 0 auto; }
+.comments-modal-body .post-comment { padding: 12px 14px; flex: 0 0 auto; }
+.comments-modal-body .post-comment-meta { font-size: 13.5px; }
+.comments-modal-body .post-comment p { font-size: 15px; line-height: 1.5; }
 .comments-empty { margin: 8px 0; }
+@media (max-width: 720px) {
+  .comments-modal-backdrop { padding: 10px; }
+  .modal-card.comments-modal { width: 100%; height: min(88vh, 780px); max-height: calc(100vh - 20px); }
+  .comments-modal-head { padding: 16px 16px 12px; }
+  .comments-modal-body { padding: 14px 16px 16px; }
+}
 
 footer { background: var(--navy-dark); color: #d9e2ec; padding: 34px var(--page-pad) 22px; }
 .footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; }
