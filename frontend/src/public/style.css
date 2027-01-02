@@ -248,6 +248,7 @@ textarea { min-height: 80px; resize: vertical; }
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  border-radius: 5px;
 }
 .comments-modal-head {
   flex: 0 0 auto;
