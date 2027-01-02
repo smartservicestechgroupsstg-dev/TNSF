@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import {
   AlertTriangle,
   ArrowUpRight,
-  Award,
   Bell,
   BookOpen,
   Building2,
@@ -234,24 +233,6 @@ function MemberGroup({ title, items, t }) {
   );
 }
 
-function ContestEntries({ contestId, entries }) {
-  const pager = usePagination(entries, 5, `${contestId}|${entries.length}`);
-  if (!entries.length) return <p className="muted">No contest video entries yet.</p>;
-  return (
-    <>
-      {pager.pageItems.map((entry, idx) => (
-        <div key={entry._id} className="card-foot">
-          <span>
-            #{pager.startIndex + idx} {entry.title} ({entry.creatorName}) —{' '}
-            <strong><Heart size={12} /> {entry.likesCount || 0} {(entry.likesCount || 0) === 1 ? 'like' : 'likes'} · <Share2 size={12} /> {entry.sharesCount || 0} {(entry.sharesCount || 0) === 1 ? 'share' : 'shares'}</strong>
-          </span>
-        </div>
-      ))}
-      <Pagination {...pager} label="Contest entries pagination" />
-    </>
-  );
-}
-
 function RankingBoard({ id, title, legend, rows, meta }) {
   if (!rows.length) return null;
   return (
@@ -350,7 +331,6 @@ function App() {
   const [videoFeedback, setVideoFeedback] = useState('');
 
   const [contests, setContests] = useState([]);
-  const [contestSubmissions, setContestSubmissions] = useState([]);
 
   const [posts, setPosts] = useState([]);
   const [postTopic, setPostTopic] = useState('All');
@@ -471,7 +451,6 @@ function App() {
       if (conRes.ok) {
         const d = await safeJson(conRes);
         setContests(Array.isArray(d.contests) ? d.contests : []);
-        setContestSubmissions(Array.isArray(d.submissions) ? d.submissions : []);
       }
       if (postRes.ok) {
         const d = await safeJson(postRes);
@@ -841,7 +820,6 @@ function App() {
   }, [members]);
   const pagedNotifications = usePagination(notifications, 6);
   const pagedLiveSessions = usePagination(liveSessions, 4);
-  const pagedContests = usePagination(contests, 4);
   const pagedAcademy = usePagination(academyProfiles, 2);
   const commentsModalPost = posts.find((post) => post._id === commentsModalPostId) || null;
   const commentsModalList = commentsModalPost ? [...(commentsModalPost.comments || [])].sort((a, b) => {
@@ -2337,42 +2315,10 @@ function App() {
               rows={communityTopRanking}
               meta={(p) => `${p.authorName} · ${p.topic}`}
             />
-            <div>
-              <p className="muted" style={{ marginBottom: 12 }}>
-                To enter a contest, submit a YouTube short video from the Short Videos page and select the contest there.{' '}
-                <button type="button" className="chip-btn" onClick={() => navigateView('videos')}>Go to Short Videos <ArrowUpRight size={12} /></button>
-              </p>
-              <h3>Educational Video Contests &amp; Leaderboard</h3>
-              <div className="grid-2">
-                {initialLoading ? (
-                  <LoadingNotice label="Loading contests…" />
-                ) : pagedContests.pageItems.map((c) => {
-                  const entries = contestSubmissions
-                    .filter((s) => String(s.contestId) === String(c._id))
-                    .sort((a, b) => ((b.likesCount || 0) + (b.sharesCount || 0)) - ((a.likesCount || 0) + (a.sharesCount || 0))
-                      || Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
-                  return (
-                    <div className="card" key={c._id}>
-                      <span className="tag"><Award size={12} /> {c.status.toUpperCase()} · Deadline {formatDate(c.deadline)}</span>
-                      <h3>{c.title}</h3>
-                      <p><strong>Category:</strong> {c.category}</p>
-                      <p><strong>Rules:</strong> {c.rules}</p>
-                      {c.winnerSubmissionId ? (
-                        <p className="ok-msg">Winner announced: {c.winnerSubmissionId.title || 'Selected Entry'}</p>
-                      ) : null}
-                      <div>
-                        <strong>Leaderboard:</strong>
-                        <ContestEntries
-                          contestId={c._id}
-                          entries={entries}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <Pagination {...pagedContests} label="Contests pagination" />
-            </div>
+            <p className="muted" style={{ marginBottom: 12 }}>
+              To enter a contest, submit a YouTube short video from the Short Videos page and select the contest there.{' '}
+              <button type="button" className="chip-btn" onClick={() => navigateView('videos')}>Go to Short Videos <ArrowUpRight size={12} /></button>
+            </p>
             </>
             )}
           </section>
