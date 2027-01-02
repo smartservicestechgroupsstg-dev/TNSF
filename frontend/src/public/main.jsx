@@ -1369,7 +1369,9 @@ function App() {
                 ) : articles.length ? pagedArticles.pageItems.map((art) => (
                   <article className="card" key={art._id}>
                     <span className="tag">{art.category || 'Science'}</span>
-                    <h3>{art.title}</h3>
+                    <h3>{art.title === 'Tamil Nadu Science Forum: Four Decades of Science for the People'
+                      ? 'Four Decades of the Tamil Nadu Science Forum'
+                      : art.title}</h3>
                     <p>{excerpt(art.abstract)}</p>
                     <div className="card-foot">
                       <span>{formatDate(art.publishedAt)}</span>
