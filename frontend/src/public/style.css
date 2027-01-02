@@ -533,3 +533,13 @@ a.ticker-item:hover, a.ticker-item:focus-visible { color: #ffd699; text-decorati
 .live-session-card .live-session-date { display: flex; gap: 8px; color: #075e56; font-weight: 600; }
 .live-session-date svg { flex: none; margin-top: 3px; }
 .live-session-card .row-actions { margin-top: auto; padding-top: 6px; }
+
+.video-actions .chip-btn { min-height:34px; }
+.video-actions button[aria-pressed=true] { color:#a82350; border-color:#e7afc1; background:#fff4f7; }
+.video-actions .chip-btn:disabled { cursor:default; opacity:.9; }
+.video-actions form { margin-top:12px; padding:14px; border:1px solid #c8dae6; background:#f6fafc; border-radius:8px; }
+.video-actions label { display:grid; gap:8px; margin-top:8px; font-size:14px; }
+.video-actions textarea { resize:vertical; width:100%; min-width:0; }
+.video-actions small { display:block; margin:5px 0 12px; color:#465d74; }
+.video-actions .btn:disabled { opacity:.55; cursor:default; }
+.video-actions p[role=status] { color:#164b66; font-size:14px; margin:10px 0 0; }

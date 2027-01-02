@@ -1,3 +1,4 @@
+import VideoActions from './VideoActions.jsx';
 import { sessionTiming } from '../sessionTime.js';
 import CardDetails from '../components/CardDetails.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -377,6 +378,23 @@ function App() {
   const [regMessage, setRegMessage] = useState('');
 
   const [videos, setVideos] = useState([]);
+  const [videoActions, setVideoActions] = useState({});
+  useEffect(() => {
+    setVideoActions({});
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(API + '/video-actions', {headers:{Authorization:'Bearer '+token}, signal:controller.signal, cache:'no-store'})
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (controller.signal.aborted || !Array.isArray(data?.items)) return;
+        setVideoActions(prev => {
+          const next = {...prev};
+          for (const {id,action} of data.items) next[id] = {...next[id], [action]:true};
+          return next;
+        });
+      }).catch(() => { /* The server still enforces one action per member. */ });
+    return () => controller.abort();
+  }, [token]);
   const [videoCategory, setVideoCategory] = useState('All');
   const [videoUpload, setVideoUpload] = useState({ title: '', description: '', category: 'Physics', videoUrl: '', contestId: '' });
   const [videoFeedback, setVideoFeedback] = useState('');
@@ -2274,50 +2292,12 @@ function App() {
                   <h3>{v.title}</h3>
                   <CardDetails text={v.description} tamil={tamil} />
                   <p className="muted">{t("By")} {v.creatorName} · {formatDate(v.createdAt)}</p>
-                  <div className="row-actions">
-                    <a href={v.videoUrl.startsWith('/uploads/') ? `${API.replace(/\/api$/, '')}${v.videoUrl}` : v.videoUrl} target="_blank" rel="noopener noreferrer" className="chip-btn">
-                      {t("Watch / Link")} <ExternalLink size={12} />
-                    </a>
-                    <button
-                      type="button"
-                      className="chip-btn"
-                      onClick={async () => {
-                        await memberRequest(`${API}/videos/${v._id}/like`, { method: 'POST' });
-                        loadAllData(articleQuery);
-                      }}
-                    >
-                      <Heart size={12} /> ({v.likesCount || 0})
-                    </button>
-                    <button
-                      type="button"
-                      className="chip-btn"
-                      onClick={async () => {
-                        await memberRequest(`${API}/videos/${v._id}/share`, { method: 'POST' });
-                        loadAllData(articleQuery);
-                      }}
-                    >
-                      <Share2 size={12} /> ({v.sharesCount || 0})
-                    </button>
-                    <button
-                      type="button"
-                      className="chip-btn"
-                      onClick={async () => {
-                        if (!currentUser) return openMemberLogin();
-                        const reason = window.prompt('Reason for reporting this video:');
-                        if (reason && reason.trim().length >= 3) {
-                          const res = await memberRequest(`${API}/videos/${v._id}/report`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ reason: reason.trim() }),
-                          });
-                          if (res.ok) window.alert('Report submitted.');
-                          else if (res.status !== 401) window.alert('Report failed. Please try again.');
-                        }
-                      }}
-                    >
-                      <Flag size={12} /> {t("Report")}
-                    </button>
-                  </div>
+                  <VideoActions key={currentUser?._id || 'visitor'} video={v} link={assetUrl(v.videoUrl)} api={API}
+                    signedIn={!!currentUser} login={openMemberLogin} request={memberRequest} copy={copyTextToClipboard}
+                    tamil={tamil} actions={videoActions[v._id]} update={(action, counts) => {
+                      setVideos(list => list.map(item => item._id === v._id ? {...item,...counts} : item));
+                      if (action !== 'share') setVideoActions(prev => ({...prev, [v._id]: {...prev[v._id], [action]:true}}));
+                    }} />
                 </article>
               ))}
             </div>

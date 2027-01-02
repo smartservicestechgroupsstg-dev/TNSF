@@ -927,19 +927,62 @@ app.post('/api/videos', requireAuth, async (req, res, next) => {
   }
 });
 
+// Keep historic counts and enforce one new like and report per account.
+async function videoActionQuery(sql, args) {
+  try { return await query(sql, args); }
+  catch (err) {
+    if (err.code !== '42P01') throw err;
+    await query(`CREATE TABLE IF NOT EXISTS video_member_actions (
+      video_id uuid REFERENCES videos(id) ON DELETE CASCADE,
+      member_id uuid REFERENCES users(id) ON DELETE CASCADE,
+      action text CHECK (action IN ('like','report')),
+      PRIMARY KEY (video_id,member_id,action)
+    )`);
+    return query(sql, args);
+  }
+}
+app.get('/api/video-actions', requireAuth, async (req, res, next) => {
+  try {
+    const result = await videoActionQuery('SELECT video_id AS id, action FROM video_member_actions WHERE member_id=$1', [req.user._id]);
+    res.json({items:result.rows});
+  } catch (e) { next(e); }
+});
 app.post('/api/videos/:id/like', requireAuth, async (req, res, next) => {
   try {
-    const result = await query("UPDATE videos SET likes_count = likes_count + 1, updated_at = NOW() WHERE id = $1 AND moderation_status = 'approved' RETURNING likes_count AS \"likesCount\"", [req.params.id]);
-    if (!result.rowCount) return res.status(404).json({ error: 'Video not found' });
+    const result = await videoActionQuery(`WITH added AS (
+      INSERT INTO video_member_actions(video_id,member_id,action)
+      SELECT id,$2,'like' FROM videos WHERE id=$1 AND moderation_status='approved'
+      ON CONFLICT DO NOTHING RETURNING video_id
+    ) UPDATE videos SET likes_count=likes_count+1,updated_at=NOW()
+      WHERE id IN (SELECT video_id FROM added) RETURNING likes_count AS "likesCount"`, [req.params.id,req.user._id]);
+    const current = result.rowCount ? result : await query(`SELECT likes_count AS "likesCount" FROM videos WHERE id=$1 AND moderation_status='approved'`, [req.params.id]);
+    if (!current.rowCount) return res.status(404).json({error:'Video not found'});
+    res.json({likedByMe:true,likesCount:current.rows[0].likesCount});
+  } catch (e) { next(e); }
+});
+app.post('/api/videos/:id/share', rateLimit({windowMs:60000,limit:20}), async (req, res, next) => {
+  try {
+    const result = await query(`UPDATE videos SET shares_count=shares_count+1,updated_at=NOW()
+      WHERE id=$1 AND moderation_status='approved' RETURNING shares_count AS "sharesCount"`,[req.params.id]);
+    if (!result.rowCount) return res.status(404).json({error:'Video not found'});
     res.json(result.rows[0]);
   } catch (e) { next(e); }
 });
-
-app.post('/api/videos/:id/share', requireAuth, async (req, res, next) => {
+app.post('/api/videos/:id/report', requireAuth, async (req, res, next) => {
   try {
-    const result = await query("UPDATE videos SET shares_count = shares_count + 1, updated_at = NOW() WHERE id = $1 AND moderation_status = 'approved' RETURNING shares_count AS \"sharesCount\"", [req.params.id]);
-    if (!result.rowCount) return res.status(404).json({ error: 'Video not found' });
-    res.json(result.rows[0]);
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (reason.length<3 || reason.length>500) return res.status(400).json({error:'Enter a reason of 3–500 characters.'});
+    const result = await videoActionQuery(`WITH added AS (
+      INSERT INTO video_member_actions(video_id,member_id,action)
+      SELECT id,$2,'report' FROM videos WHERE id=$1 AND moderation_status='approved'
+      ON CONFLICT DO NOTHING RETURNING video_id
+    ) INSERT INTO video_reports(video_id,reported_by_name,reason)
+      SELECT video_id,$3,$4 FROM added RETURNING id`, [req.params.id,req.user._id,memberName(req).slice(0,120),reason]);
+    if (!result.rowCount) {
+      const exists = await query("SELECT 1 FROM videos WHERE id=$1 AND moderation_status='approved'", [req.params.id]);
+      if (!exists.rowCount) return res.status(404).json({error:'Video not found'});
+    }
+    res.status(result.rowCount ? 201 : 200).json({reported:true,alreadyReported:!result.rowCount});
   } catch (e) { next(e); }
 });
 
@@ -956,19 +999,6 @@ app.post('/api/videos/:id/comments', requireAuth, async (req, res, next) => {
       [req.params.id, memberName(req), req.user.role, parsed.data.body]);
     if (!result.rowCount) return res.status(404).json({ error: 'Video not found' });
     res.status(201).json({ comment: result.rows[0] });
-  } catch (e) { next(e); }
-});
-
-app.post('/api/videos/:id/report', requireAuth, async (req, res, next) => {
-  try {
-    const parsed = z.object({ reason: z.string().trim().min(3).max(500) }).safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'Report reason is required' });
-    const result = await query(`
-      INSERT INTO video_reports (video_id, reported_by_name, reason)
-      SELECT id, $2, $3 FROM videos WHERE id = $1 AND moderation_status = 'approved' RETURNING id`,
-      [req.params.id, memberName(req), parsed.data.reason]);
-    if (!result.rowCount) return res.status(404).json({ error: 'Video not found' });
-    res.status(201).json({ reported: true });
   } catch (e) { next(e); }
 });
 
